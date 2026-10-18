@@ -3,3 +3,7 @@ bin/
 obj/
 *.user
 nupkg/
+
+# Journal de développement interne (mémoire inter-sessions de l'agent).
+# Volontairement hors Git : exclus du dépôt public, jamais poussé.
+docs/AGENT_STATE.md
