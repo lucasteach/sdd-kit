@@ -53,6 +53,7 @@ public static class Tests
             Test_Workflow_Installable(startup);
             Test_Decide_SpecIncomplete(sandbox);
             Test_Status_SansSpecEnVol(sandbox);
+            Test_Status_PhaseInconnue(sandbox);
             Test_L003_DocsAnidados(sandbox);
             Test_WaiverInutilise(sandbox);
             Test_Workflow_AvecTests();
@@ -905,6 +906,34 @@ public static class Tests
         Check(outp.Contains("JALON    —", StringComparison.Ordinal), "jalon — aussi");
         Check(outp.Contains("Brouillon 1 · Approuvée 1 · En phase 0", StringComparison.Ordinal),
               "compteurs issus UNIQUEMENT des **Statut** (la présence de fichiers SPEC-* ne force rien)");
+    }
+
+    private static void Test_Status_PhaseInconnue(string sandbox)
+    {
+        Console.WriteLine("T44 — EN VOL sans phase : jamais de parenthèses vides « () »");
+        string dir = FreshProject(sandbox, "status-phase");
+        Directory.CreateDirectory(Path.Combine(dir, "docs", "specs"));
+        File.WriteAllText(Path.Combine(dir, "sdd.toml"), "[projet]\nnom = \"t\"\n\n[doctrine]\nversion = \"1.0\"\n");
+        File.WriteAllText(Path.Combine(dir, "docs", "specs", "SPEC-ALPHA.md"),
+            "**Statut** : En phase\n\n## Historique\n- v1.0 : x\n");
+        // Phase active sans identifiant Pn (ex : « v1.1.0 livrée »)
+        File.WriteAllText(Path.Combine(dir, "docs", "AGENT_STATE.md"),
+            "| Champ | Valeur |\n|---|---|\n| Spec de référence | SPEC-ALPHA |\n| Phase active | v1.1.0 livrée |\n");
+        var buf = new StringWriter();
+        Status.Run(dir, buf);
+        string outp = buf.ToString().Replace("\r\n", "\n");
+        Check(outp.Contains("EN VOL   SPEC-ALPHA", StringComparison.Ordinal)
+              && !outp.Contains("()", StringComparison.Ordinal),
+              "phase sans Pn : « EN VOL   SPEC-ALPHA » sans « () »");
+        // Phase P2 citée mais absente de la table des phases de la spec
+        File.WriteAllText(Path.Combine(dir, "docs", "AGENT_STATE.md"),
+            "| Champ | Valeur |\n|---|---|\n| Spec de référence | SPEC-ALPHA |\n| Phase active | P2 |\n");
+        buf = new StringWriter();
+        Status.Run(dir, buf);
+        outp = buf.ToString().Replace("\r\n", "\n");
+        Check(outp.Contains("EN VOL   SPEC-ALPHA · P2", StringComparison.Ordinal)
+              && !outp.Contains("()", StringComparison.Ordinal),
+              "phase P2 sans contenu : « SPEC-ALPHA · P2 » sans parenthèses vides");
     }
 
     private static void Test_L003_DocsAnidados(string sandbox)

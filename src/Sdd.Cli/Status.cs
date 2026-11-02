@@ -156,7 +156,21 @@ public static class Status
         o.WriteLine(Row(CountRow("BACKLOG", backTotal, $"ouvert {backOuvert} · clos {backClos}")));
         o.WriteLine(Row(CountRow("TÂCHES BORNÉES", taskTotal, $"vertes {taskVertes} · rouges {taskRouges}")));
         o.WriteLine('├' + new string('─', Inner) + '┤');
-        o.WriteLine(Row(EnVolRow(enVolName.Length > 0 ? $"{enVolName} · {(phaseId.Length > 0 ? phaseId + " " : "")}({phaseLabel})" : "—", enVolName.Length > 0 ? pct : -1)));
+        string enVolContent;
+        if (enVolName.Length == 0)
+        {
+            enVolContent = "—";
+        }
+        else
+        {
+            // phase inconnue → pas de parenthèses vides («SPEC-X · ()» interdit)
+            string phasePart = phaseId.Length == 0
+                ? phaseLabel
+                : phaseLabel.Length > 0 ? $"{phaseId} ({phaseLabel})" : phaseId;
+            enVolContent = phasePart.Length > 0 ? $"{enVolName} · {phasePart}" : enVolName;
+        }
+
+        o.WriteLine(Row(EnVolRow(enVolContent, enVolName.Length > 0 ? pct : -1)));
         o.WriteLine(Row(LabelRow("JALON", jalon)));
         if (alerts.Count > 0)
         {
