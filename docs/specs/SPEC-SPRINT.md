@@ -97,9 +97,9 @@ sans les modifier
 
 | Phase | Contenu | Jalon visible | Statut |
 |-------|---------|---------------|--------|
-| P1 | `sdd sprint start/close` + structure sprint dans AGENT_STATE | premier sprint complet mené sur sdd-kit lui-même | [À RATIFIER] |
-| P2 | Ligne SPRINT dans `sdd status` + bilan de clôture | dashboard étendu testé byte-identique | [À RATIFIER] |
-| P3 | Règles lint REQ-SPRINT04 + dogfooding complet | la présente spec menée elle-même en sprint | [À RATIFIER] |
+| P1 | `sdd sprint start/close` + structure sprint dans AGENT_STATE | premier sprint complet mené sur sdd-kit lui-même | **approuvée 02/11** |
+| P2 | Ligne SPRINT dans `sdd status` + bilan de clôture | dashboard étendu testé byte-identique | **approuvée 02/11** |
+| P3 | Règles lint REQ-SPRINT04 + dogfooding complet | la présente spec menée elle-même en sprint | **approuvée 02/11** |
 
 ## Décisions
 
