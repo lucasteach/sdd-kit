@@ -1,5 +1,5 @@
 # Spécification : SPRINT
-**Version** : 1.5 (Brouillon)
+**Version** : 1.6 (Brouillon)
 **Statut** : Brouillon
 **Créée** : 2026-11-02
 **Responsable** : responsable du projet
@@ -11,6 +11,7 @@
 - v1.3 (02/11/2026) : décision D3 ratifiée par le responsable
 - v1.4 (02/11/2026) : décision D4 ratifiée par le responsable
 - v1.5 (02/11/2026) : décision D5 ratifiée par le responsable
+- v1.6 (02/11/2026) : décision D6 ratifiée par le responsable
   rédigée par l'agent, decisions ouvertes — à ratifier par le responsable.
 
 ## Propos
@@ -107,7 +108,7 @@ sans les modifier
 - **D3** Goal-outcome : vérificateur obligatoire (commande, test ou inspection humaine nommée dans le goal) ou goal libre — **RATIFIÉE 02/11**
 - **D4** Évolution de l'Annexe A : la ligne SPRINT est une extension rétro-compatible (absente sans sprint) qui préserve le format normatif byte-identique — **RATIFIÉE 02/11**
 - **D5** Numérotation : sprints `S-01..`, sans trou, un seul sprint courant à la fois (pas de sprints parallèles en v1) — **RATIFIÉE 02/11**
-- **D6** Priorisation : l'humain édite l'ordre de `BACKLOG.md` ; l'outil ne trie jamais — **OUVERTE**
+- **D6** Priorisation : l'humain édite l'ordre de `BACKLOG.md` ; l'outil ne trie jamais — **RATIFIÉE 02/11**
 
 ## Impacts
 
