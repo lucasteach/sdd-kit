@@ -36,7 +36,7 @@ public static class Tests
             Test_L007_SansHistorique(sandbox);
             Test_Lint_Propre_Exit0(sandbox);
             Test_Status_ByteIdentique_AnnexeA(sandbox);
-            Test_Dogfood_SddKit(startup);
+            Test_Dogfood_SddKit(startup, sandbox);
             Test_Decide(sandbox);
             Test_Trace(sandbox);
             Test_AgentBrief(sandbox);
@@ -122,6 +122,32 @@ public static class Tests
     }
 
     private static string Read(string path) => File.ReadAllText(path).Replace("\r\n", "\n");
+
+    /// <summary>
+    /// Copie récursive du repo source vers dest, en excluant le dossier .git
+    /// (rendu du repo committé, sans les artefacts locaux gitignorés).
+    /// </summary>
+    private static void CopyRepoExcludingGit(string source, string dest)
+    {
+        Directory.CreateDirectory(dest);
+        foreach (string entry in Directory.GetFileSystemEntries(source))
+        {
+            string name = Path.GetFileName(entry);
+            if (name == ".git")
+            {
+                continue;
+            }
+            string target = Path.Combine(dest, name);
+            if (Directory.Exists(entry))
+            {
+                CopyRepoExcludingGit(entry, target);
+            }
+            else
+            {
+                File.Copy(entry, target, overwrite: true);
+            }
+        }
+    }
 
     // ---------- tests ----------
 
@@ -441,7 +467,7 @@ public static class Tests
         Check(identical, "status byte-identique à l'Annexe A");
     }
 
-    private static void Test_Dogfood_SddKit(string startup)
+    private static void Test_Dogfood_SddKit(string startup, string sandbox)
     {
         Console.WriteLine("T16 — dogfooding : lint propre sur le repo sdd-kit lui-même");
         string repoSpecs = Path.Combine(startup, "docs", "specs", "SPEC-OUTIL-SDD.md");
@@ -456,14 +482,26 @@ public static class Tests
         Check(output.Contains("0 erreurs", StringComparison.Ordinal), "0 erreurs");
         Check(output.Contains("1 waivers", StringComparison.Ordinal), "1 waiver justifié (SPEC-CAS-VIZ-LIGNAGE externe)");
 
+        // AGENT_STATE.md est gitignoré et présent en local (pointe vers
+        // SPEC-OUTIL-SDD) : le rendu « en vol » à évaluer est celui du repo
+        // COMMITTÉ (sans le fichier local, archivé par 979a6c7). On évalue donc
+        // une copie du repo (sans .git) dont on a retiré AGENT_STATE.md.
+        string copy = Path.Combine(sandbox, "dogfood-repo");
+        CopyRepoExcludingGit(startup, copy);
+        string copiedAgentState = Path.Combine(copy, "docs", "AGENT_STATE.md");
+        if (File.Exists(copiedAgentState))
+        {
+            File.Delete(copiedAgentState);
+        }
+
         var buf = new StringWriter();
-        Status.Run(startup, buf);
+        Status.Run(copy, buf);
         string[] lines = buf.ToString().Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
         Check(lines[0].StartsWith('┌') && lines[^1].StartsWith('└'), "status repo : box complet");
         Check(lines.All(l => l.Length == 64), "toutes les lignes du box à 64 caractères");
-        // AGENT_STATE retiré du repo (archivage) : EN VOL « — » est le rendu honnête attendu
+        // AGENT_STATE retiré (repo committé sans lui) : EN VOL « — » est le rendu honnête attendu
         Check(lines.Any(l => l.Contains("EN VOL   —", StringComparison.Ordinal)),
-              "repo sans AGENT_STATE : EN VOL — (aucune progression inventée)");
+              "repo committé sans AGENT_STATE : EN VOL — (aucune progression inventée)");
     }
 
     // ---------- P3 : decide / trace / agent-brief ----------
