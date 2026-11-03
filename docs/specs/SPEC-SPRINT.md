@@ -1,5 +1,5 @@
 # Spécification : SPRINT
-**Version** : 1.2 (Brouillon)
+**Version** : 1.3 (Brouillon)
 **Statut** : Brouillon
 **Créée** : 2026-11-02
 **Responsable** : responsable du projet
@@ -8,6 +8,7 @@
 - v1.0 (2026-11-02) : Brouillon initial (généré par `sdd new SPRINT`) ; proposition complète
 - v1.1 (02/11/2026) : décision D1 ratifiée par le responsable
 - v1.2 (02/11/2026) : décision D2 ratifiée par le responsable
+- v1.3 (02/11/2026) : décision D3 ratifiée par le responsable
   rédigée par l'agent, decisions ouvertes — à ratifier par le responsable.
 
 ## Propos
@@ -101,7 +102,7 @@ sans les modifier
 
 - **D1** Lieu de stockage du sprint courant : section dédiée d'AGENT_STATE (mémoire du repo, conforme à la doctrine), avec archivage des sprints clos dans un historique markdown séparé — **RATIFIÉE 02/11**
 - **D2** Boxing du sprint : scope-boxed (sélection bornée d'items, pas de dates ni durées) — aligné sur la doctrine « sans durées fixes » — **RATIFIÉE 02/11**
-- **D3** Goal-outcome : vérificateur obligatoire (commande, test ou inspection humaine nommée dans le goal) ou goal libre — **OUVERTE**
+- **D3** Goal-outcome : vérificateur obligatoire (commande, test ou inspection humaine nommée dans le goal) ou goal libre — **RATIFIÉE 02/11**
 - **D4** Évolution de l'Annexe A : la ligne SPRINT est une extension rétro-compatible (absente sans sprint) qui préserve le format normatif byte-identique — **OUVERTE**
 - **D5** Numérotation : sprints `S-01..`, sans trou, un seul sprint courant à la fois (pas de sprints parallèles en v1) — **OUVERTE**
 - **D6** Priorisation : l'humain édite l'ordre de `BACKLOG.md` ; l'outil ne trie jamais — **OUVERTE**
