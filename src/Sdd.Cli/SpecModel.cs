@@ -22,8 +22,9 @@ public static class Git
         }
 
         using var proc = Process.Start(psi)!;
+        Task<string> errTask = proc.StandardError.ReadToEndAsync();
         string stdout = proc.StandardOutput.ReadToEnd();
-        string stderr = proc.StandardError.ReadToEnd();
+        string stderr = errTask.GetAwaiter().GetResult();
         proc.WaitForExit();
         return (proc.ExitCode, stdout.Replace("\r\n", "\n"), stderr.Replace("\r\n", "\n"));
     }
@@ -36,13 +37,16 @@ public sealed class SpecModel
 {
     public string Path { get; }
     public string Name { get; }
-    public List<string> Lines { get; }
+    private readonly List<string> _lines;
+
+    /// <summary>Lignes de la spec. Mutable en interne (Save/Decide), exposé en lecture seule.</summary>
+    public IReadOnlyList<string> Lines => _lines;
 
     private SpecModel(string path)
     {
         Path = path;
         Name = System.IO.Path.GetFileNameWithoutExtension(path);
-        Lines = File.ReadAllLines(path).ToList();
+        _lines = File.ReadAllLines(path).ToList();
     }
 
     public static SpecModel Load(string path) => new(path);
@@ -59,7 +63,13 @@ public sealed class SpecModel
             }
         }
 
-        string candidate = System.IO.Path.Combine(root, "docs", "specs", name);
+        string specsDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, "docs", "specs"));
+        string candidate = System.IO.Path.GetFullPath(System.IO.Path.Combine(specsDir, name));
+        if (!candidate.StartsWith(specsDir + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
         return File.Exists(candidate) ? candidate : null;
     }
 
@@ -76,7 +86,13 @@ public sealed class SpecModel
         return -1;
     }
 
-    public int SectionStart(string header) => FindLine(header) + 1;
+    public int SectionStart(string header) => Md.FirstHeader(_lines, header) + 1;
+
+    /// <summary>Remplace una línea en el índice indicado.</summary>
+    public void SetLine(int index, string value) => _lines[index] = value;
+
+    /// <summary>Inserta una línea en el índice indicado.</summary>
+    public void InsertLine(int index, string value) => _lines.Insert(index, value);
 
     /// <summary>Première section trouvée parmi plusieurs titres acceptés (FR/EN).</summary>
     public int SectionStartAny(params string[] headers)

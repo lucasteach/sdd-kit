@@ -17,6 +17,35 @@ public static class Program
 
     public static int Main(string[] args)
     {
+        try
+        {
+            return Run(args);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Err($"accès refusé : {ex.Message}");
+            return 2;
+        }
+        catch (IOException ex)
+        {
+            Err($"erreur d'entrée/sortie : {ex.Message}");
+            return 3;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Err($"opération invalide : {ex.Message}");
+            return 4;
+        }
+        catch (Exception ex)
+        {
+            // Filet de sécurité final : message sobre sans trace de pile
+            Err($"erreur inattendue : {ex.Message}");
+            return 5;
+        }
+    }
+
+    private static int Run(string[] args)
+    {
         if (args.Length == 0)
         {
             PrintUsage();
@@ -171,7 +200,7 @@ public static class Program
 
         foreach (var (path, content) in files)
         {
-            Write(path, content);
+            Write(root, path, content);
             Console.WriteLine($"  créé  {Relative(root, path)}");
         }
 
@@ -224,7 +253,7 @@ public static class Program
             .Replace("{{FAMILLE}}", famille)
             .Replace("{{DATE}}", date);
 
-        Write(target, content);
+        Write(root, target, content);
         Console.WriteLine($"  créé  {Relative(root, target)}  ({lang})");
 
         string agentState = Path.Combine(root, "docs", "AGENT_STATE.md");
@@ -258,7 +287,7 @@ public static class Program
         int idx = text.IndexOf(section, StringComparison.Ordinal);
         if (idx < 0)
         {
-            File.WriteAllText(agentStatePath, text.TrimEnd() + "\n\n" + section + "\n\n" + entry + "\n");
+            File.WriteAllText(agentStatePath, text.TrimEnd() + "\n\n" + section + "\n\n" + entry + "\n", new UTF8Encoding(false));
             return true;
         }
 
@@ -277,33 +306,29 @@ public static class Program
             text = head + "\n\n" + entry + "\n\n" + tail.TrimStart('\n');
         }
 
-        File.WriteAllText(agentStatePath, text);
+        File.WriteAllText(agentStatePath, text, new UTF8Encoding(false));
         return true;
     }
 
     // ---------- communs ----------
 
-    internal static void Write(string path, string content)
+    internal static void Write(string root, string path, string content)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, content, new UTF8Encoding(false));
-    }
-
-    public static string Resource(string suffix)
-    {
-        Assembly asm = typeof(Program).Assembly;
-        string? name = asm.GetManifestResourceNames()
-            .FirstOrDefault(n => n.EndsWith(suffix, StringComparison.Ordinal));
-        if (name is null)
+        // Garde-fou path traversal : résoudre le chemin absolu et vérifier l'appartenance au projet
+        string absPath = Path.GetFullPath(path);
+        string absRoot = Path.GetFullPath(root);
+        if (!absPath.StartsWith(absRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+            && absPath != absRoot)
         {
-            throw new InvalidOperationException($"ressource embarquée introuvable : {suffix}");
+            throw new UnauthorizedAccessException(
+                $"chemin hors du projet : {Path.GetRelativePath(absRoot, absPath)} — refusé par sécurité");
         }
 
-        using Stream stream = asm.GetManifestResourceStream(name)!;
-        using var reader = new StreamReader(stream);
-        string text = reader.ReadToEnd();
-        return text.Replace("\r\n", "\n");
+        Directory.CreateDirectory(Path.GetDirectoryName(absPath)!);
+        File.WriteAllText(absPath, content, new UTF8Encoding(false));
     }
+
+    public static string Resource(string suffix) => Resources.Get(suffix);
 
     internal static string Relative(string root, string path) =>
         Path.GetRelativePath(root, path).Replace('\\', '/');

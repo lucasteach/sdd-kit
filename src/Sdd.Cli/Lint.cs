@@ -25,9 +25,15 @@ public static class Lint
 
     /// <summary>Termes étrangers applicables à une locale de projet donnée.</summary>
     public static IReadOnlyList<string> BlacklistFor(string? lang) =>
-        Locale.Normalize(lang) == "fr"
+        Locale.IsFrench(lang)
             ? LangBlacklist
             : LangBlacklist.Where(t => t != "owner").ToArray();
+
+    private static readonly Dictionary<string, Regex> LangRegexCache =
+        LangBlacklist.ToDictionary(
+            term => term,
+            term => new Regex($@"\b{Regex.Escape(term)}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+            StringComparer.Ordinal);
 
     private static readonly Regex SpecToken = new(@"SPEC-[A-Z][A-Z0-9-]*", RegexOptions.Compiled);
     private static readonly string[] CodeFences =
@@ -277,11 +283,13 @@ public static class Lint
 
     private static void CheckDecisions(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks)
     {
-        int start = SectionAny(lines, fences, "## Décisions", "## Decisions");
-        if (start < 0)
+        int hdr = Md.FirstHeaderAny(lines, fences, "## Décisions", "## Decisions");
+        if (hdr < 0)
         {
             return;
         }
+
+        int start = hdr + 1;
 
         string specName = Path.GetFileNameWithoutExtension(rel);
         for (int i = start; i < lines.Length && !lines[i].StartsWith("## ", StringComparison.Ordinal); i++)
@@ -309,11 +317,13 @@ public static class Lint
 
     private static void CheckPhases(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks)
     {
-        int start = SectionAny(lines, fences, "## Phases", "## Implementation phases");
-        if (start < 0)
+        int hdr = Md.FirstHeaderAny(lines, fences, "## Phases", "## Implementation phases");
+        if (hdr < 0)
         {
             return;
         }
+
+        int start = hdr + 1;
 
         for (int i = start; i < lines.Length && !lines[i].StartsWith("## ", StringComparison.Ordinal); i++)
         {
@@ -337,11 +347,13 @@ public static class Lint
 
     private static void CheckBacklog(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks)
     {
-        int start = SectionAny(lines, fences, "## Entrées", "## Entries");
-        if (start < 0)
+        int hdr = Md.FirstHeaderAny(lines, fences, "## Entrées", "## Entries");
+        if (hdr < 0)
         {
             return;
         }
+
+        int start = hdr + 1;
 
         for (int i = start; i < lines.Length && !lines[i].StartsWith("## ", StringComparison.Ordinal); i++)
         {
@@ -437,6 +449,12 @@ public static class Lint
                 i++;
             }
 
+            int end = i;
+            if (i < lines.Length)
+            {
+                i++; // avancer au-delà de la clôture pour ne pas inverser la parité
+            }
+
             checks++;
             if (!CodeFences.Contains(lang) || lang.Length == 0)
             {
@@ -444,7 +462,7 @@ public static class Lint
             }
 
             var magic = new List<string>();
-            for (int k = start; k < i && k < lines.Length; k++)
+            for (int k = start; k < end; k++)
             {
                 foreach (Match m in Regex.Matches(lines[k], @"(?<![\w.-])\d{3,}(?![\w-])"))
                 {
@@ -472,7 +490,7 @@ public static class Lint
         string label = Locale.Normalize(lang);
         foreach (string term in BlacklistFor(label))
         {
-            Regex rx = new($@"\b{Regex.Escape(term)}\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+            Regex rx = LangRegexCache[term];
             for (int i = 0; i < lines.Length; i++)
             {
                 if (!fences[i] && rx.IsMatch(lines[i]))
@@ -483,33 +501,5 @@ public static class Lint
                 }
             }
         }
-    }
-
-    private static int Section(string[] lines, bool[] fences, string header)
-    {
-        for (int i = 0; i < lines.Length; i++)
-        {
-            if (!fences[i] && lines[i].StartsWith(header, StringComparison.Ordinal))
-            {
-                return i + 1;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>Première section trouvée parmi plusieurs titres acceptés (FR/EN).</summary>
-    private static int SectionAny(string[] lines, bool[] fences, params string[] headers)
-    {
-        foreach (string h in headers)
-        {
-            int i = Section(lines, fences, h);
-            if (i >= 0)
-            {
-                return i;
-            }
-        }
-
-        return -1;
     }
 }

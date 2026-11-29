@@ -54,7 +54,7 @@ public static class Trace
 
         var phases = spec.PhaseRows().Where(r => spec.PhaseMentions(r.Contenu, req)).ToList();
         var reqRange = spec.ReqBlocks().First(b => b.Id == req);
-        string reqBody = string.Join('\n', spec.Lines[reqRange.Start..reqRange.End]);
+        string reqBody = string.Join('\n', spec.Lines.Skip(reqRange.Start).Take(reqRange.End - reqRange.Start));
         bool aRatifier = reqBody.Contains("[À RATIFIER]", StringComparison.Ordinal);
 
         writer.WriteLine($"{req} — {spec.Name}.md (v{spec.Version()})");

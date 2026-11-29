@@ -21,4 +21,7 @@ public static class Locale
 
     /// <summary>Liste lisible pour les messages d'usage (ex. « fr|en »).</summary>
     public static string Describe() => string.Join("|", Supported);
+
+    /// <summary>Retourne true si la locale demandée est le français (normalise au passage).</summary>
+    public static bool IsFrench(string? lang) => Normalize(lang) == "fr";
 }

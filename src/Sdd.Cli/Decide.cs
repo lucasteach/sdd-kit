@@ -121,14 +121,14 @@ public static class Decide
         string now = DateTime.Now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         string shortDate = DateTime.Now.ToString("dd/MM", CultureInfo.InvariantCulture);
         string newLine = $"- **{dId}** {body} — **RATIFIÉE {shortDate}**";
-        spec.Lines[decision.Value.Index] = newLine;
+        spec.SetLine(decision.Value.Index, newLine);
 
         // 2) bump version mineure + append Historique (sections garanties par la validation 0b)
         string oldVer = spec.Version();
         string[] partsV = oldVer.Split('.');
         string newVer = $"{partsV[0]}.{int.Parse(partsV[1], CultureInfo.InvariantCulture) + 1}";
         int vIdx = spec.FindLine("**Version**");
-        spec.Lines[vIdx] = Regex.Replace(spec.Lines[vIdx], @"\d+\.\d+", newVer);
+        spec.SetLine(vIdx, Regex.Replace(spec.Lines[vIdx], @"\d+\.\d+", newVer));
 
         string histEntry = $"- v{newVer} ({now}) : décision {dId} ratifiée par le responsable";
         {
@@ -143,7 +143,17 @@ public static class Decide
                 }
             }
 
-            spec.Lines.Insert(last + 1, histEntry);
+            // Inclure les éventuelles lignes de continuation de la dernière entrée (- vX.Y)
+            while (last > histLine
+                && last + 1 < end
+                && !string.IsNullOrWhiteSpace(spec.Lines[last + 1])
+                && !spec.Lines[last + 1].StartsWith("- ", StringComparison.Ordinal)
+                && !spec.Lines[last + 1].StartsWith('#'))
+            {
+                last++;
+            }
+
+            spec.InsertLine(last + 1, histEntry);
         }
 
         spec.Save();

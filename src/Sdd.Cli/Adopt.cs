@@ -135,7 +135,7 @@ public static class Adopt
                     continue;
                 }
 
-                Program.Write(path, content);
+                Program.Write(root, path, content);
                 if (path == backlogPath && constats.Count > 0)
                 {
                     entriesWritten = true;
@@ -230,10 +230,18 @@ public static class Adopt
         while (queue.Count > 0 && result.Count < 2000)
         {
             string dir = queue.Dequeue();
-            string dirName = Path.GetFileName(dir);
-            if (result.Count > 0 && SkipDirs.Contains(dirName, StringComparer.OrdinalIgnoreCase))
+            if (dir != root)
             {
-                continue;
+                string dirName = Path.GetFileName(dir);
+                string relDir = Path.GetRelativePath(root, dir).Replace('\\', '/');
+                if (SkipDirs.Any(skip =>
+                    skip.Contains('/')
+                        ? relDir.Equals(skip, StringComparison.OrdinalIgnoreCase)
+                            || relDir.EndsWith("/" + skip, StringComparison.OrdinalIgnoreCase)
+                        : dirName.Equals(skip, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
             }
 
             foreach (string sub in Directory.GetDirectories(dir))
@@ -418,6 +426,7 @@ public static class Adopt
                     continue;
                 }
 
+                bool hit = false;
                 int window = Math.Min(f.Lines.Length, i + 3);
                 for (int j = Math.Max(0, i - 2); j < window; j++)
                 {
@@ -425,11 +434,15 @@ public static class Adopt
                     {
                         found.Add(new Constat("fausse confirmation", f.Rel, i + 1,
                             "message de succès affiché alors que le compteur est à 0 (règle 9 : succès seulement si N > 0)", "P1"));
+                        hit = true;
                         break;
                     }
                 }
 
-                break; // une occurrence par fichier
+                if (hit)
+                {
+                    break; // une occurrence par fichier
+                }
             }
         }
     }

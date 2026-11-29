@@ -65,6 +65,9 @@ public static class Tests
             Test_Locale_En(sandbox);
             Test_Lint_Bilingue(sandbox);
             Test_Lang_Args(sandbox);
+            Test_Lint_Regressions(sandbox);
+            Test_Adopt_Regressions(sandbox);
+            Test_Decide_HistoriqueMultiligne(sandbox);
         }
         finally
         {
@@ -1202,6 +1205,132 @@ public static class Tests
         Check(Read(Path.Combine(dirAdopt, "docs", "DOCTRINE.md")).StartsWith("# Doctrine SDD-Kit v1.1", StringComparison.Ordinal),
               "adopt --lang fr génère la doctrine FR");
         Check(RunCli(dirAdopt, "adopt", "--projet", "p", "--lang", "xx").exit != 0, "adopt langue invalide → refus");
+    }
+
+    private static void Test_Lint_Regressions(string sandbox)
+    {
+        Console.WriteLine("T44 — lint régressions : sections absentes (pas de faux positif) + parité fences L006");
+        string dir = FreshProject(sandbox, "lint-regressions");
+        RunCli(dir, "init", "--projet", "p", "--lang", "fr");
+
+        // 1) Spec sans ## Décisions ni ## Phases : ne doit pas scanner depuis la ligne 0
+        File.WriteAllText(Path.Combine(dir, "docs", "specs", "SPEC-SANS-SECTIONS.md"),
+            """
+            # SPEC-SANS-SECTIONS
+            **Version** : 1.0 · **Statut** : Brouillon
+
+            ## Historique
+            - v1.0 (01/01/2026) : création
+
+            ## Propos
+            - **D1** exemple cité dans le propos sans statut
+            | P1 | mention |  | hors tableau phases |
+            """);
+
+        // 2) Spec avec deux blocs code séparés par un bloc ASCII : le 2e bloc csharp doit déclencher SDD-L006
+        File.WriteAllText(Path.Combine(dir, "docs", "specs", "SPEC-MULTI-FENCE.md"),
+            """
+            # SPEC-MULTI-FENCE
+            **Version** : 1.0 · **Statut** : Brouillon
+
+            ## Historique
+            - v1.0 (01/01/2026) : création
+
+            ## Propos
+            ```csharp
+            var ok = 1;
+            ```
+            Prose intermédiaire.
+            ```
+            +--- 77777 ---+
+            ```
+            ```csharp
+            var timeoutMs = 98765;
+            ```
+            """);
+
+        var (exit, output) = RunCli(dir, "lint");
+        Check(exit == 0, "exit 0 (warnings uniquement, 0 erreur)");
+        Check(!output.Contains("SDD-L002", StringComparison.Ordinal), "section Décisions absente → pas de faux positif L002");
+        Check(!output.Contains("SDD-L005", StringComparison.Ordinal), "section Phases absente → pas de faux positif L005");
+        Check(output.Contains("SDD-L006", StringComparison.Ordinal) && output.Contains("98765", StringComparison.Ordinal),
+              "SDD-L006 détecte le magic number 98765 dans le 2e bloc code");
+        Check(!output.Contains("77777", StringComparison.Ordinal), "bloc non-code ASCII ignoré par L006");
+    }
+
+    private static void Test_Adopt_Regressions(string sandbox)
+    {
+        Console.WriteLine("T45 — adopt régressions : SkipDirs (.git/node_modules/wwwroot/lib) + fausse confirmation tardive");
+        string dir = FreshProject(sandbox, "adopt-regressions");
+
+        // Répertoires à ignorer (y compris avant tout fichier valide)
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
+        File.WriteAllText(Path.Combine(dir, ".git", "leak.cs"), "// Terminé avec succès\nif (items.Count == 0) { }");
+        Directory.CreateDirectory(Path.Combine(dir, "node_modules", "pkg"));
+        File.WriteAllText(Path.Combine(dir, "node_modules", "pkg", "index.js"), "console.log('success'); if (a.Length == 0) {}");
+        Directory.CreateDirectory(Path.Combine(dir, "wwwroot", "lib"));
+        File.WriteAllText(Path.Combine(dir, "wwwroot", "lib", "vendor.js"), "console.log('success'); if (a.Length == 0) {}");
+
+        // Fichier légitime : ligne 1 contient "success" bénin, ligne 6 a la vraie fausse confirmation
+        Directory.CreateDirectory(Path.Combine(dir, "src"));
+        File.WriteAllText(Path.Combine(dir, "src", "App.cs"),
+            """
+            // Helper de succès générique (sans compteur nul)
+            public class App
+            {
+                public void Run(int[] items)
+                {
+                    if (items.Length == 0)
+                        Console.WriteLine("Opération terminée avec succès");
+                }
+            }
+            """);
+
+        var (exit, _) = RunCli(dir, "adopt", "--projet", "brownfield", "--lang", "fr");
+        string backlog = Read(Path.Combine(dir, "docs", "BACKLOG.md"));
+        Check(exit == 0, "adopt exit 0");
+        Check(!backlog.Contains(".git/", StringComparison.Ordinal), ".git ignoré même avant le 1er fichier");
+        Check(!backlog.Contains("node_modules/", StringComparison.Ordinal), "node_modules ignoré");
+        Check(!backlog.Contains("wwwroot/lib/", StringComparison.Ordinal), "wwwroot/lib ignoré");
+        Check(backlog.Contains("src/App.cs:7", StringComparison.Ordinal),
+              "fausse confirmation détectée malgré un mot 'succès' bénin plus haut");
+    }
+
+    private static void Test_Decide_HistoriqueMultiligne(string sandbox)
+    {
+        Console.WriteLine("T46 — decide : Historique multiligne préservé + garde path traversal ResolvePath");
+        string dir = FreshProject(sandbox, "decide-multiline");
+        RunCli(dir, "init", "--projet", "p", "--lang", "fr");
+        Git.Run(dir, "init", "-b", "main");
+        Git.Run(dir, "config", "user.email", "test@sdd.local");
+        Git.Run(dir, "config", "user.name", "SDD Test");
+
+        string specPath = Path.Combine(dir, "docs", "specs", "SPEC-MULTI.md");
+        File.WriteAllText(specPath,
+            """
+            # SPEC-MULTI
+            **Version** : 1.0 · **Statut** : Brouillon
+
+            ## Historique
+            - v1.0 (01/01/2026) : création initiale avec une description longue
+              qui se poursuit sur une deuxième ligne
+
+            ## Décisions
+            - **D1** Choix architecture — `[À RATIFIER]`
+            """);
+        Git.Run(dir, "add", ".");
+        Git.Run(dir, "commit", "-m", "init");
+
+        var (exit, _) = RunCli(dir, "decide", "SPEC-MULTI", "D1", "Option A retenue", "--ratifiee");
+        string[] lines = File.ReadAllLines(specPath);
+        int idxV10 = Array.FindIndex(lines, l => l.StartsWith("- v1.0", StringComparison.Ordinal));
+        int idxCont = Array.FindIndex(lines, l => l.Contains("deuxième ligne", StringComparison.Ordinal));
+        int idxV11 = Array.FindIndex(lines, l => l.StartsWith("- v1.1", StringComparison.Ordinal));
+
+        Check(exit == 0, "decide exit 0");
+        Check(idxV10 >= 0 && idxCont == idxV10 + 1, "la ligne de continuation de v1.0 reste collée à v1.0");
+        Check(idxV11 == idxCont + 1, "v1.1 est insérée après la continuation de v1.0");
+        Check(SpecModel.ResolvePath(dir, "../../etc/passwd") is null, "ResolvePath rejette le path traversal");
     }
 
     /// <summary>Lance un exécutable externe et capture stdout+stderr (l'exemple est un script bash).</summary>

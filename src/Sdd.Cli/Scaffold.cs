@@ -9,17 +9,17 @@ namespace Sdd;
 public static class Scaffold
 {
     /// <summary>Marqueur « aucune spec en vol » de la locale demandée.</summary>
-    public static string EnVolMarker(string? lang) => Locale.Normalize(lang) == "fr"
+    public static string EnVolMarker(string? lang) => Locale.IsFrench(lang)
         ? "_(aucune — `sdd new` ajoute une entrée ici)_"
         : "_(none — `sdd new` adds an entry here)_";
 
     /// <summary>Titre de la section « spécifications en vol » de la locale demandée.</summary>
-    public static string InFlightSection(string? lang) => Locale.Normalize(lang) == "fr"
+    public static string InFlightSection(string? lang) => Locale.IsFrench(lang)
         ? "## Spécifications en vol"
         : "## Specifications in flight";
 
     /// <summary>Ligne consignée dans AGENT_STATE pour un Brouillon.</summary>
-    public static string InFlightEntry(string? lang, string famille, string date) => Locale.Normalize(lang) == "fr"
+    public static string InFlightEntry(string? lang, string famille, string date) => Locale.IsFrench(lang)
         ? $"- SPEC-{famille}.md — Brouillon v1.0 ({date}) — [À RATIFIER]"
         : $"- SPEC-{famille}.md — Draft v1.0 ({date}) — [TO RATIFY]";
 

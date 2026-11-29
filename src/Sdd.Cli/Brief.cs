@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -56,7 +55,7 @@ public static class Brief
         string doctrinePath = Path.Combine(root, "docs", "DOCTRINE.md");
         string doctrine = File.Exists(doctrinePath)
             ? File.ReadAllText(doctrinePath).Replace("\r\n", "\n").TrimEnd()
-            : Resource($"DOCTRINE.{meta.EffectiveLang}.md").TrimEnd();
+            : Resources.Get($"DOCTRINE.{meta.EffectiveLang}.md").TrimEnd();
         string doctrineVersion = Regex.Match(doctrine, @"v(\d+\.\d+)").Groups[1].Value;
 
         var reqs = spec.ReqBlocks()
@@ -90,7 +89,7 @@ public static class Brief
             o.AppendLine();
             foreach ((string id, int start, int end) in reqs)
             {
-                foreach (string line in spec.Lines[start..end])
+                foreach (string line in spec.Lines.Skip(start).Take(end - start))
                 {
                     o.AppendLine(line);
                 }
@@ -156,13 +155,4 @@ public static class Brief
     }
 
     private static string Strip(string s) => s.Replace("`", "");
-
-    private static string Resource(string suffix)
-    {
-        Assembly asm = typeof(Brief).Assembly;
-        string name = asm.GetManifestResourceNames().First(n => n.EndsWith(suffix, StringComparison.Ordinal));
-        using Stream s = asm.GetManifestResourceStream(name)!;
-        using var reader = new StreamReader(s);
-        return reader.ReadToEnd().Replace("\r\n", "\n");
-    }
 }
