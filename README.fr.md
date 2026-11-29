@@ -4,21 +4,21 @@
 
 Spec : `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · Licence MIT · outil `dotnet` .NET 10 · **zéro dépendance NuGet** (BCL seul).
 
-> **English** — this README is also available in full English: [`README.md`](README.md).
+> **Manuels** : [Manuel en Français](docs/MANUAL.fr.md) · [English Manual](docs/MANUAL.md) · [Manual en Español](docs/MANUAL.es.md) · [`README.md`](README.md).
 
 ## Pourquoi
 
-La méthodologie a été construite empiriquement sur plus de 50 sessions agent↔responsable : la spec avant le code, des décisions datées et statutées, des commits atomiques, un backlog anti-oubli, un fichier de mémoire du repo, des tâches bornées et une couche d'honnêteté (aucune fausse confirmation). La doctrine ne doit pas vivre dans la tête d'un architecte ni dans des journaux de chat — elle vit dans le repo, se défend en CI et se transmet sans apprentissage.
+La méthodologie a été construite empiriquement sur plus de 50 sessions agent↔responsable : l'intention vérifiable avant le code, des décisions datées et statutées, des commits atomiques, un backlog anti-oubli, un fichier de mémoire du repo, des tâches bornées et une couche d'honnêteté (aucune fausse confirmation). La doctrine ne doit pas vivre dans la tête d'un architecte ni dans des journaux de chat — elle vit dans le repo, se défend en CI et se transmet sans apprentissage.
 
-## Langue (v1.1)
+## Modes et langues
 
-Les artefacts sont générés dans **la langue du projet**, pas celle de la CLI :
-
-- `sdd init --projet <nom> --lang fr|en` — `fr` ou `en` ; **défaut `en`**.
-- `sdd adopt --projet <nom> --lang fr|en` — idem, persisté dans `sdd.toml`.
-- `sdd.toml` porte `[projet] lang = "fr" | "en"` ; `sdd new` le lit et génère le template correspondant.
-
-Les deux doctrines (`DOCTRINE.fr.md`, `DOCTRINE.en.md`) embarquent les mêmes 14 règles — les quatre règles dures #11–#14 ne sont pas une traduction différée. L'arbitre est bilingue : une spec écrite en anglais n'échoue jamais sur des motifs français, et inversement. Les messages de la CLI et le dashboard ASCII restent en français ; leur localisation relève de la v1.2.
+- **Deux modes** (`[projet] mode = "classic" | "agile"` dans `sdd.toml`, défaut `classic`) :
+  - **Classique** (`--mode classic`) : spécifications formelles `docs/specs/SPEC-*.md` (`REQ-*`, phases, `sdd decide`/`trace`).
+  - **Agile** (`--mode agile`) : épiques légères `docs/epics/EPIC-*.md` (cas d'usage `UC-*` intégrés), `docs/BACKLOG.md`, sprint actif commité `docs/SPRINT.md`, tâches vérifiables `T-XX` (`sdd backlog` / `sdd sprint` / `sdd task`) et lint allégé `SDD-A001..A004`.
+- **Trois langues** (`[projet] lang = "en" | "fr" | "es"`, défaut `en`) :
+  - `sdd init --projet <nom> --lang fr|en|es [--mode classic|agile]`
+  - `sdd adopt --projet <nom> --lang fr|en|es [--mode classic|agile]`
+  - Doctrines (`DOCTRINE.{fr,en,es}.md`), templates et arbitre de règles prennent en charge FR, EN et ES.
 
 ## Commandes
 

@@ -4,21 +4,21 @@
 
 Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet tool · **zero NuGet dependencies** (BCL only).
 
-> **Français** — ce README existe aussi en version française complète : [`README.fr.md`](README.fr.md).
+> **Manuals**: [English Manual](docs/MANUAL.md) · [Manual en Español](docs/MANUAL.es.md) · [Manuel en Français](docs/MANUAL.fr.md) · [`README.fr.md`](README.fr.md).
 
 ## Why
 
-The methodology was built empirically over 50+ agent↔owner sessions: spec before code, dated and statused decisions, atomic commits, an anti-forgetting backlog, a repo memory file, bounded tasks, and an honesty layer (no fake confirmations). The doctrine should not live in one architect's head or in chat logs — it lives in the repo, is enforced in CI, and transfers without apprenticeship.
+The methodology was built empirically over 50+ agent↔owner sessions: verifiable intent before code, dated and statused decisions, atomic commits, an anti-forgetting backlog, a repo memory file, bounded tasks, and an honesty layer (no fake confirmations). The doctrine should not live in one architect's head or in chat logs — it lives in the repo, is enforced in CI, and transfers without apprenticeship.
 
-## Language (v1.1)
+## Modes & Languages
 
-Artifacts are generated in **the project's language**, not the CLI's:
-
-- `sdd init --projet <name> --lang fr|en` — `fr` or `en`; **default `en`**.
-- `sdd adopt --projet <name> --lang fr|en` — same, persisted in `sdd.toml`.
-- `sdd.toml` carries `[projet] lang = "fr" | "en"`; `sdd new` reads it and scaffolds the matching template.
-
-Both doctrines (`DOCTRINE.fr.md`, `DOCTRINE.en.md`) embed the same 14 rules — the four hard rules #11–#14 are not a deferred translation. The referee is bilingual: a spec written in English never fails on French patterns, and vice versa. CLI messages and the ASCII dashboard remain French; localizing them is v1.2 work.
+- **Two modes** (`[projet] mode = "classic" | "agile"` in `sdd.toml`, default `classic`):
+  - **Classic** (`--mode classic`): formal `docs/specs/SPEC-*.md` with `REQ-*`, phases, and `sdd decide`/`trace`.
+  - **Agile** (`--mode agile`): lightweight `docs/epics/EPIC-*.md` (inline `UC-*` use cases), `docs/BACKLOG.md`, committed `docs/SPRINT.md`, verifiable `T-XX` tasks (`sdd backlog` / `sdd sprint` / `sdd task`), and streamlined `SDD-A001..A004` linting.
+- **Three languages** (`[projet] lang = "en" | "fr" | "es"`, default `en`):
+  - `sdd init --projet <name> --lang fr|en|es [--mode classic|agile]`
+  - `sdd adopt --projet <name> --lang fr|en|es [--mode classic|agile]`
+  - All doctrines (`DOCTRINE.{fr,en,es}.md`), templates, and lint checks support FR, EN, and ES.
 
 ## Commands
 
