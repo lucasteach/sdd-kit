@@ -3,6 +3,18 @@
 All notable changes to `sdd` (SDD-Kit CLI) are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/) (decision D5).
 
+## [1.3.0] - 2026-11-29
+### Added
+- **Vérification exécutable réelle** : `sdd task done <T-ID>` exécute désormais la commande `verify:` déclarée sur la tâche, bloque la clôture si elle échoue et horodate la preuve (`<!-- verified: YYYY-MM-DD -->`) si elle passe (`--no-verify` explicite disponible). Nouvelle commande `sdd task verify <T-ID>` pour tester sans clôturer.
+- **Serveur MCP natif intégré (`sdd mcp`)** : JSON-RPC 2.0 sur stdio, zéro dépendance NuGet, compatible NativeAOT — expose `sdd_status`, `sdd_lint`, `sdd_next`, `sdd_brief`, `sdd_backlog_add` et `sdd_task_done` à VS Code, Claude Code, Cursor, Antigravity et Hermes.
+- **Connexion automatique aux harnesses (`sdd harness` & `--harness`)** : génère `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/sdd.mdc` et `.github/copilot-instructions.md` dans la langue et le mode du projet (sans écrasement sauf `--force`).
+- **Flux quotidien enrichi** : `sdd next [--json]`, `sdd backlog list [--open|--closed] [--json]`, `sdd backlog done <BKL-ID>`, `sdd backlog promote <BKL-ID> --epic <FAMILLE>`, ainsi que `--json` sur `sdd status` et `sdd lint` (modes `classic` et `agile`).
+- **Ergonomie & i18n CLI** : `sdd help` localisé FR/EN/ES (selon `sdd.toml` ou `SDD_LANG`), alias multilingues (`--name`/`-n`, `-y`/`--yes` pour déduire le nom du dossier courant, `--for`/`--para`, `--ratified`/`--ratificada`).
+- **Workflow de release multi-plateforme** (`.github/workflows/release.yml`) : publie automatiquement sur chaque tag `v*` les binaires autonomes (`osx-arm64`, `linux-x64`, `win-x64`, sans SDK .NET requis) + `.nupkg` + `SHA256SUMS.txt`.
+### Changed
+- Le workflow CI généré (`Scaffold.Workflow` et `.github/workflows/sdd-lint.yml`) détecte et installe automatiquement `tools/sdd/sdd.*.nupkg` lorsqu'il est présent (et corrige la coquille « vendez » → « vendorez »).
+- Suite de tests portée à **393 assertions** (T52–T55 : exécution `verify:`, `next`/backlog/`--json`, `harness`/ergonomie, serveur MCP JSON-RPC).
+
 ## [1.2.0] - 2026-11-29
 ### Added
 - **Mode agile (`--mode agile`)** en complément du mode classique (`--mode classic`, défaut rétrocompatible) dans `sdd.toml` (`[projet] mode`) :

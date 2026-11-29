@@ -189,3 +189,42 @@ portee = "BACKLOG.md"
 justification = "EPIC-FUTURE referenced as a candidate epic not yet created"
 ```
 Unused waivers trigger `SDD-W001` so exceptions never rot silently.
+
+---
+
+## 7. Executable Verification, Daily Flow, Harnesses & Built-in MCP (v1.3)
+
+### Real executable task verification
+- `sdd task verify T-01` — runs the task's `verify:` command without closing it.
+- `sdd task done T-01` — executes `verify:` and **refuses to mark `[x]` if it exits non-zero**; stamps `<!-- verified: YYYY-MM-DD -->` on success (pass `--no-verify` only as an explicit escape hatch).
+
+### Fast daily commands & `--json` output
+```bash
+sdd init -y --lang en --mode agile --harness all   # -y derives project name from cwd
+sdd backlog list --open --json                     # list open backlog items as JSON
+sdd backlog done BKL-001                           # close a backlog item
+sdd backlog promote BKL-002 --epic REPORTS         # promote backlog item to docs/epics/EPIC-REPORTS.md
+sdd next [--json]                                  # show next open sprint task + ready brief command
+sdd status --json && sdd lint --json               # structured JSON for scripts and extensions
+```
+
+### Auto-connecting AI editors & harnesses
+```bash
+sdd harness all   # generates AGENTS.md, CLAUDE.md, .cursor/rules/sdd.mdc, .github/copilot-instructions.md
+```
+*(Targets: `agents`, `claude`, `cursor`, `copilot`, or `all`. Never overwrites existing files without `--force`.)*
+
+### Built-in stdio MCP server (`sdd mcp`)
+Register `sdd mcp` in VS Code, Claude Code, Cursor, Antigravity, or Hermes:
+
+```json
+{
+  "mcpServers": {
+    "sdd-kit": {
+      "command": "sdd",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+Exposes 6 tools: `sdd_status`, `sdd_lint`, `sdd_next`, `sdd_brief`, `sdd_backlog_add`, and `sdd_task_done`.

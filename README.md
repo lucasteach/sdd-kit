@@ -73,7 +73,7 @@ Requires .NET SDK 10 (TFM `net10.0`). Zero NuGet dependencies, no telemetry.
 
 ```bash
 dotnet build tests/Sdd.Tests
-dotnet run --project tests/Sdd.Tests   # 361 assertions, exit ≠ 0 on failure
+dotnet run --project tests/Sdd.Tests   # 393 assertions, exit ≠ 0 on failure
 ```
 
 Zero NuGet dependencies: BCL only + an integrated assertion runner (no xunit on purpose — justification in commit history).

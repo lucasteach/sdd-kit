@@ -86,3 +86,12 @@ sdd agent-brief SPEC-FACTURATION P1 --pour agent
 | `sdd agent-brief <SPEC\|EPIC> <Pn\|T-ID\|UC-ID> --pour <agent>` | Tous | Génère un brief autonome pour un agent borné |
 
 Voir aussi : [Manual en español](MANUAL.es.md) · [English manual](MANUAL.md).
+
+---
+
+## 5. Vérification exécutable, Harnesses IA et serveur MCP (v1.3)
+
+- **Vérification réelle** : `sdd task verify T-01` exécute la commande `verify:` ; `sdd task done T-01` l'exécute automatiquement et bloque la clôture en cas d'échec (`--no-verify` pour contourner explicitement).
+- **Flux quotidien & JSON** : `sdd init -y --mode agile --harness all`, `sdd next [--json]`, `sdd backlog list|done|promote`, `sdd status --json`, `sdd lint --json`.
+- **Harnesses IA** : `sdd harness <agents|claude|cursor|copilot|all>` génère `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/sdd.mdc` et `.github/copilot-instructions.md`.
+- **Serveur MCP natif** : `sdd mcp` (JSON-RPC 2.0 sur stdio) expose `sdd_status`, `sdd_lint`, `sdd_next`, `sdd_brief`, `sdd_backlog_add` et `sdd_task_done`.

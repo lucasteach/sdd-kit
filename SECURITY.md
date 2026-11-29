@@ -13,9 +13,9 @@ No public contact email by design ; private reporting keeps both of us safe.
 
 | Version | Supported |
 |---|---|
-| 1.2.x (latest) | ✅ |
-| 1.1.x | ✅ |
-| < 1.1 | ❌ (upgrade to 1.2.x) |
+| 1.3.x (latest) | ✅ |
+| 1.2.x | ✅ |
+| < 1.2 | ❌ (upgrade to 1.3.x) |
 
 The CLI writes only inside the project directory, runs `git` in the current
 repo, and `sdd adopt` performs outbound HTTP HEAD/GET on URLs found in your

@@ -198,4 +198,43 @@ Un waiver que deja de coincidir con algún hallazgo genera un aviso `SDD-W001` p
 1. **Un sprint pequeño a la vez**: apunta a 3–6 tareas por sprint, cada una resoluble en una sesión de agente y un commit/PR.
 2. **Usa `sdd agent-brief`**: en lugar de pegar conversaciones largas, pasa al agente la salida de `sdd agent-brief EPIC-XXX T-01 --pour agente`.
 3. **Regla anti-olvido**: si durante una tarea aparece una mejora fuera de alcance, regístrala de inmediato con `sdd backlog add "..."` y sigue enfocado en la tarea actual.
-4. **Cierra el ciclo con `sdd lint` + `verify`**: no marques `sdd task done T-01` sin haber ejecutado el comando `verify:` declarado en la tarea.
+4. **Cierra el ciclo con `sdd lint` + `verify`**: `sdd task done T-01` ejecuta automáticamente el comando `verify:` declarado en la tarea y **bloquea el cierre si falla**, registrando la fecha de verificación (`<!-- verified: YYYY-MM-DD -->`) cuando pasa.
+
+---
+
+## 8. Verificación ejecutable, flujo diario, Harnesses y servidor MCP (v1.3)
+
+### Verificación real de tareas
+- `sdd task verify T-01` — ejecuta el comando `verify:` sin cerrar la tarea.
+- `sdd task done T-01` — ejecuta `verify:`; solo marca `[x]` si devuelve código de salida `0`. Usa `--no-verify` solo si necesitas omitirlo explícitamente.
+
+### Comandos rápidos de flujo diario y JSON
+```bash
+sdd init -y --lang es --mode agile --harness all   # -y usa el nombre de la carpeta actual
+sdd backlog list --open --json                     # lista entradas abiertas en JSON
+sdd backlog done BKL-001                           # cierra una entrada del backlog
+sdd backlog promote BKL-002 --epic REPORTES        # convierte una idea en docs/epics/EPIC-REPORTES.md
+sdd next [--json]                                  # muestra la siguiente tarea abierta y su brief
+sdd status --json && sdd lint --json               # salida estructurada para scripts/extensiones
+```
+
+### Conexión automática con editores y harnesses IA
+```bash
+sdd harness all   # genera AGENTS.md, CLAUDE.md, .cursor/rules/sdd.mdc y .github/copilot-instructions.md
+```
+*(También puedes generar uno solo: `agents`, `claude`, `cursor` o `copilot`. Nunca sobrescribe archivos existentes salvo `--force`).*
+
+### Servidor MCP nativo (`sdd mcp`)
+`sdd` incluye un servidor **Model Context Protocol (JSON-RPC 2.0 sobre stdio)** sin dependencias externas. Configúralo en VS Code, Claude Code, Cursor, Antigravity o Hermes:
+
+```json
+{
+  "mcpServers": {
+    "sdd-kit": {
+      "command": "sdd",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+Expone las herramientas: `sdd_status`, `sdd_lint`, `sdd_next`, `sdd_brief`, `sdd_backlog_add` y `sdd_task_done`.

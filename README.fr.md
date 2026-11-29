@@ -69,7 +69,7 @@ Nécessite le SDK .NET 10 (TFM `net10.0`). Zéro dépendance NuGet, aucune tél�
 
 ```bash
 dotnet build tests/Sdd.Tests
-dotnet run --project tests/Sdd.Tests   # 361 assertions, exit ≠ 0 si échec
+dotnet run --project tests/Sdd.Tests   # 393 assertions, exit ≠ 0 si échec
 ```
 
 Zéro dépendance NuGet : BCL seul + runner d'assertions intégré (pas de xunit à dessein — justification dans l'historique des commits).
