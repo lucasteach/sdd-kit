@@ -6,6 +6,8 @@ Spec : `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · Licence MIT · outil `dotnet
 
 > **Manuels** : [Manuel en Français](docs/MANUAL.fr.md) · [English Manual](docs/MANUAL.md) · [Manual en Español](docs/MANUAL.es.md) · [`README.md`](README.md).
 
+![Flux SDD-Kit v1.3 (FR)](docs/assets/infographic-fr.jpg)
+
 ## Pourquoi
 
 La méthodologie a été construite empiriquement sur plus de 50 sessions agent↔responsable : l'intention vérifiable avant le code, des décisions datées et statutées, des commits atomiques, un backlog anti-oubli, un fichier de mémoire du repo, des tâches bornées et une couche d'honnêteté (aucune fausse confirmation). La doctrine ne doit pas vivre dans la tête d'un architecte ni dans des journaux de chat — elle vit dans le repo, se défend en CI et se transmet sans apprentissage.

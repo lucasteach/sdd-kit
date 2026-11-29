@@ -1,5 +1,7 @@
 # Manual de usuario — SDD-Kit
 
+![Infografía SDD-Kit v1.3 (ES)](assets/infographic-es.jpg)
+
 > **Intención verificable en Git, sin burocracia innecesaria.**
 > SDD-Kit convierte la disciplina de desarrollo con humanos y agentes IA en infraestructura verificable por CLI y CI, con **cero dependencias NuGet** y soporte en **español (`es`), inglés (`en`) y francés (`fr`)**.
 

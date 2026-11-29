@@ -6,6 +6,8 @@ Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet
 
 > **Manuals**: [English Manual](docs/MANUAL.md) · [Manual en Español](docs/MANUAL.es.md) · [Manuel en Français](docs/MANUAL.fr.md) · [`README.fr.md`](README.fr.md).
 
+![SDD-Kit v1.3 Workflow (EN)](docs/assets/infographic-en.jpg)
+
 ## Why
 
 The methodology was built empirically over 50+ agent↔owner sessions: verifiable intent before code, dated and statused decisions, atomic commits, an anti-forgetting backlog, a repo memory file, bounded tasks, and an honesty layer (no fake confirmations). The doctrine should not live in one architect's head or in chat logs — it lives in the repo, is enforced in CI, and transfers without apprenticeship.
