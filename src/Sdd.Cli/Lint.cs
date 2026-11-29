@@ -24,10 +24,12 @@ public static class Lint
     public static readonly string[] LangBlacklist = { "pospuesta", "hallazgo", "hallazgos", "owner", "continúa", "cabecera" };
 
     /// <summary>Termes étrangers applicables à une locale de projet donnée.</summary>
-    public static IReadOnlyList<string> BlacklistFor(string? lang) =>
-        Locale.IsFrench(lang)
-            ? LangBlacklist
-            : LangBlacklist.Where(t => t != "owner").ToArray();
+    public static IReadOnlyList<string> BlacklistFor(string? lang) => Locale.Normalize(lang) switch
+    {
+        "fr" => LangBlacklist,
+        "es" => new[] { "owner" },
+        _ => LangBlacklist.Where(t => t != "owner").ToArray(),
+    };
 
     private static readonly Dictionary<string, Regex> LangRegexCache =
         LangBlacklist.ToDictionary(
@@ -47,6 +49,11 @@ public static class Lint
     {
         writer ??= Console.Out;
         TomlLite.ProjectMeta meta = TomlLite.Load(root);
+        if (meta.IsAgile)
+        {
+            return Agile.LintRun(root, meta, writer, ci);
+        }
+
         var findings = new List<Finding>();
         int checks = 0;
 
@@ -205,6 +212,11 @@ public static class Lint
             }
 
             string rel = Path.GetRelativePath(docs, file).Replace('\\', '/');
+            if (rel.StartsWith("MANUAL", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
             if (!result.Any(r => r.Rel == rel))
             {
                 result.Add((rel, File.ReadAllLines(file)));
@@ -253,22 +265,25 @@ public static class Lint
 
             string block = string.Join('\n', lines[i..end]);
             checks++;
-            // motifs bilingues : une spec EN ne doit pas échouer sur des motifs FR, ni l'inverse
+            // motifs trilingues FR/EN/ES : une spec ne doit pas échouer sur une autre langue
             var missing = new List<string>();
             if (!block.Contains("**Étant donné**", StringComparison.Ordinal)
-                && !block.Contains("**Given**", StringComparison.Ordinal))
+                && !block.Contains("**Given**", StringComparison.Ordinal)
+                && !block.Contains("**Dado**", StringComparison.Ordinal))
             {
                 missing.Add("Étant donné/Given");
             }
 
             if (!block.Contains("**Quand**", StringComparison.Ordinal)
-                && !block.Contains("**When**", StringComparison.Ordinal))
+                && !block.Contains("**When**", StringComparison.Ordinal)
+                && !block.Contains("**Cuando**", StringComparison.Ordinal))
             {
                 missing.Add("Quand/When");
             }
 
             if (!block.Contains("**Alors**", StringComparison.Ordinal)
-                && !block.Contains("**Then**", StringComparison.Ordinal))
+                && !block.Contains("**Then**", StringComparison.Ordinal)
+                && !block.Contains("**Entonces**", StringComparison.Ordinal))
             {
                 missing.Add("Alors/Then");
             }
@@ -283,7 +298,7 @@ public static class Lint
 
     private static void CheckDecisions(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks)
     {
-        int hdr = Md.FirstHeaderAny(lines, fences, "## Décisions", "## Decisions");
+        int hdr = Md.FirstHeaderAny(lines, fences, "## Décisions", "## Decisions", "## Decisiones");
         if (hdr < 0)
         {
             return;
@@ -304,6 +319,7 @@ public static class Lint
             {
                 "ratifiée", "ratifiee", "différée", "différee", "ouverte", "à ratifier", "en attente", "approuvée",
                 "ratified", "deferred", "opened", "open", "to ratify", "pending", "approved",
+                "ratificada", "diferida", "pospuesta", "abierta", "por ratificar", "pendiente", "aprobada",
             };
             bool hasStatus = statutWords.Any(word => lines[i].Contains(word, StringComparison.OrdinalIgnoreCase));
             if (!hasStatus)
@@ -317,7 +333,7 @@ public static class Lint
 
     private static void CheckPhases(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks)
     {
-        int hdr = Md.FirstHeaderAny(lines, fences, "## Phases", "## Implementation phases");
+        int hdr = Md.FirstHeaderAny(lines, fences, "## Phases", "## Implementation phases", "## Fases");
         if (hdr < 0)
         {
             return;
@@ -347,7 +363,7 @@ public static class Lint
 
     private static void CheckBacklog(string rel, string[] lines, bool[] fences, List<Finding> findings, ref int checks)
     {
-        int hdr = Md.FirstHeaderAny(lines, fences, "## Entrées", "## Entries");
+        int hdr = Md.FirstHeaderAny(lines, fences, "## Entrées", "## Entries", "## Entradas");
         if (hdr < 0)
         {
             return;
@@ -373,14 +389,18 @@ public static class Lint
 
             string entry = string.Join('\n', lines[i..(j + 1)]);
             bool hasOrigin = entry.Contains("origin", StringComparison.OrdinalIgnoreCase)
+                             || entry.Contains("origen", StringComparison.OrdinalIgnoreCase)
                              || Regex.IsMatch(entry, @"\d{4}-\d{2}-\d{2}");
             bool hasStatus = lines[i].StartsWith("- [x]", StringComparison.Ordinal)
                              || entry.Contains("clos", StringComparison.OrdinalIgnoreCase)
                              || entry.Contains("closed", StringComparison.OrdinalIgnoreCase)
+                             || entry.Contains("cerrad", StringComparison.OrdinalIgnoreCase)
                              || entry.Contains("ouvert", StringComparison.OrdinalIgnoreCase)
                              || entry.Contains("open", StringComparison.OrdinalIgnoreCase)
+                             || entry.Contains("abiert", StringComparison.OrdinalIgnoreCase)
                              || entry.Contains("en attente", StringComparison.OrdinalIgnoreCase)
-                             || entry.Contains("pending", StringComparison.OrdinalIgnoreCase);
+                             || entry.Contains("pending", StringComparison.OrdinalIgnoreCase)
+                             || entry.Contains("pendiente", StringComparison.OrdinalIgnoreCase);
             if (!hasOrigin && !hasStatus)
             {
                 string id = Regex.Match(entry, @"[A-Z]+-\d+").Value;
@@ -394,10 +414,11 @@ public static class Lint
     {
         checks++;
         if (!lines.Any(l => l.StartsWith("## Historique", StringComparison.Ordinal)
-                            || l.StartsWith("## History", StringComparison.Ordinal)))
+                            || l.StartsWith("## History", StringComparison.Ordinal)
+                            || l.StartsWith("## Historial", StringComparison.Ordinal)))
         {
             findings.Add(new Finding(Sev.Warning, "SDD-L007", "spécification sans Historique",
-                [$"{rel}:1 ajouter « ## Historique » (FR) ou « ## History » (EN) avec v1.0 (date) : Brouillon initial / initial Draft"]));
+                [$"{rel}:1 ajouter « ## Historique » (FR), « ## History » (EN) ou « ## Historial » (ES)"]));
         }
     }
 

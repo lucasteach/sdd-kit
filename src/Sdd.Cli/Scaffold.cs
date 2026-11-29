@@ -9,55 +9,101 @@ namespace Sdd;
 public static class Scaffold
 {
     /// <summary>Marqueur « aucune spec en vol » de la locale demandée.</summary>
-    public static string EnVolMarker(string? lang) => Locale.IsFrench(lang)
-        ? "_(aucune — `sdd new` ajoute une entrée ici)_"
-        : "_(none — `sdd new` adds an entry here)_";
+    public static string EnVolMarker(string? lang) => Locale.Normalize(lang) switch
+    {
+        "fr" => "_(aucune — `sdd new` ajoute une entrée ici)_",
+        "es" => "_(ninguna — `sdd new` añade una entrada aquí)_",
+        _ => "_(none — `sdd new` adds an entry here)_",
+    };
 
     /// <summary>Titre de la section « spécifications en vol » de la locale demandée.</summary>
-    public static string InFlightSection(string? lang) => Locale.IsFrench(lang)
-        ? "## Spécifications en vol"
-        : "## Specifications in flight";
+    public static string InFlightSection(string? lang) => Locale.Normalize(lang) switch
+    {
+        "fr" => "## Spécifications en vol",
+        "es" => "## Especificaciones en vuelo",
+        _ => "## Specifications in flight",
+    };
 
-    /// <summary>Ligne consignée dans AGENT_STATE pour un Brouillon.</summary>
-    public static string InFlightEntry(string? lang, string famille, string date) => Locale.IsFrench(lang)
-        ? $"- SPEC-{famille}.md — Brouillon v1.0 ({date}) — [À RATIFIER]"
-        : $"- SPEC-{famille}.md — Draft v1.0 ({date}) — [TO RATIFY]";
+    /// <summary>Ligne consignée dans AGENT_STATE pour un Brouillon ou une Épique.</summary>
+    public static string InFlightEntry(string? lang, string famille, string date, string? mode = null)
+    {
+        string l = Locale.Normalize(lang);
+        if (ProjectMode.IsAgile(mode))
+        {
+            return l switch
+            {
+                "fr" => $"- EPIC-{famille}.md — Active v1.0 ({date})",
+                "es" => $"- EPIC-{famille}.md — Activa v1.0 ({date})",
+                _ => $"- EPIC-{famille}.md — Active v1.0 ({date})",
+            };
+        }
+
+        return l switch
+        {
+            "fr" => $"- SPEC-{famille}.md — Brouillon v1.0 ({date}) — [À RATIFIER]",
+            "es" => $"- SPEC-{famille}.md — Borrador v1.0 ({date}) — [POR RATIFICAR]",
+            _ => $"- SPEC-{famille}.md — Draft v1.0 ({date}) — [TO RATIFY]",
+        };
+    }
 
     /// <summary>Fichiers a creer (chemin absolu -> contenu), sans toucher au disque.</summary>
     public static Dictionary<string, string> Build(string root, string nom, string? lang = null,
-        string? backlogEntries = null, string? originNote = null)
+        string? backlogEntries = null, string? originNote = null, string? mode = null)
     {
         string l = Locale.Normalize(lang);
-        return new()
+        string m = ProjectMode.Normalize(mode);
+        var files = new Dictionary<string, string>
         {
-            [Path.Combine(root, "sdd.toml")] = Toml(nom, l, originNote),
+            [Path.Combine(root, "sdd.toml")] = Toml(nom, l, originNote, m),
             [Path.Combine(root, "docs", "DOCTRINE.md")] = Program.Resource($"DOCTRINE.{l}.md"),
             [Path.Combine(root, "docs", "AGENT_STATE.md")] = AgentState(nom, l),
             [Path.Combine(root, "docs", "BACKLOG.md")] = Backlog(nom, backlogEntries, l),
             [Path.Combine(root, ".github", "workflows", "sdd-lint.yml")] = Workflow(),
         };
+
+        if (m == "agile")
+        {
+            files[Path.Combine(root, "docs", "SPRINT.md")] = Sprint(nom, l);
+        }
+
+        return files;
     }
 
-    public static string Toml(string nom, string? lang, string? originNote) =>
-        $"""
+    public static string Toml(string nom, string? lang, string? originNote, string? mode = null)
+    {
+        string m = ProjectMode.Normalize(mode);
+        string modeLine = m == "agile"
+            ? $"\nmode = \"agile\"   # classic | agile — épiques, cas d'usage, backlog et sprints"
+            : "";
+        return $"""
         # sdd.toml — métadonnées du projet (généré par `{(originNote ?? "sdd init")}`)
         [projet]
         nom = "{nom}"
-        lang = "{Locale.Normalize(lang)}"   # fr | en — langue des artefacts générés
+        lang = "{Locale.Normalize(lang)}"   # fr | en | es — langue des artefacts générés{modeLine}
 
         [doctrine]
         version = "{Program.DoctrineVersion}"  # pin : docs/DOCTRINE.md, embarqué verbatim par la CLI
 
         """;
+    }
 
     public static string AgentState(string nom, string? lang = null) =>
         Program.Resource($"AGENT_STATE.{Locale.Normalize(lang)}.md")
             .Replace("{{PROJET}}", nom);
 
+    public static string Sprint(string nom, string? lang = null) =>
+        Program.Resource($"SPRINT.{Locale.Normalize(lang)}.md")
+            .Replace("{{PROJET}}", nom);
+
     public static string Backlog(string nom, string? entries, string? lang = null)
     {
         string l = Locale.Normalize(lang);
-        string vide = l == "fr" ? "_(vide)_" : "_(empty)_";
+        string vide = l switch
+        {
+            "fr" => "_(vide)_",
+            "es" => "_(vacío)_",
+            _ => "_(empty)_",
+        };
         string tail = entries is { Length: > 0 } ? entries.TrimEnd() : vide;
         return Program.Resource($"BACKLOG.{l}.md")
             .Replace("{{PROJET}}", nom)

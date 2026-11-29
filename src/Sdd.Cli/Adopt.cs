@@ -30,6 +30,7 @@ public static class Adopt
         writer ??= Console.Out;
         string? nom = null;
         string lang = Locale.Default;
+        string mode = ProjectMode.Default;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--projet" && i + 1 < args.Length)
@@ -40,16 +41,20 @@ public static class Adopt
             {
                 lang = args[++i];
             }
+            else if (args[i] == "--mode" && i + 1 < args.Length)
+            {
+                mode = args[++i];
+            }
             else
             {
-                writer.WriteLine($"✖ argument inconnu : « {args[i]} » — usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}]");
+                writer.WriteLine($"✖ argument inconnu : « {args[i]} » — usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]");
                 return 1;
             }
         }
 
         if (string.IsNullOrWhiteSpace(nom))
         {
-            writer.WriteLine($"usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}]   (dans le dossier du projet existant)");
+            writer.WriteLine($"usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]   (dans le dossier du projet existant)");
             return 1;
         }
 
@@ -59,7 +64,14 @@ public static class Adopt
             return 1;
         }
 
+        if (!ProjectMode.IsSupported(mode))
+        {
+            writer.WriteLine($"✖ mode invalide : « {mode} » (attendu : {ProjectMode.Describe()})");
+            return 1;
+        }
+
         lang = Locale.Normalize(lang);
+        mode = ProjectMode.Normalize(mode);
         if (!Regex.IsMatch(nom, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"))
         {
             writer.WriteLine($"✖ nom de projet invalide : « {nom} »");
@@ -112,7 +124,7 @@ public static class Adopt
         writer.WriteLine($"  liens HTTP vérifiés : {linksChecked}" + (linksOffline > 0 ? $" — non vérifiés (hors-ligne/DNS) : {linksOffline}" : ""));
 
         var artifacts = Scaffold.Build(root, nom, lang,
-            constats.Count > 0 ? backlogEntries.ToString() : null, originNote: "sdd adopt");
+            constats.Count > 0 ? backlogEntries.ToString() : null, originNote: "sdd adopt", mode: mode);
         string backlogPath = Path.Combine(root, "docs", "BACKLOG.md");
         bool entriesWritten = constats.Count == 0; // rien à écrire → rien à promettre
         foreach ((string path, string content) in artifacts)
@@ -151,15 +163,17 @@ public static class Adopt
             }
         }
 
-        if (!Directory.Exists(Path.Combine(root, "docs", "specs")))
+        string itemsDirName = mode == "agile" ? "epics" : "specs";
+        string itemsDir = Path.Combine(root, "docs", itemsDirName);
+        if (!Directory.Exists(itemsDir))
         {
             try
             {
-                Directory.CreateDirectory(Path.Combine(root, "docs", "specs"));
+                Directory.CreateDirectory(itemsDir);
             }
             catch (Exception ex)
             {
-                writer.WriteLine($"✖ impossible de créer docs/specs/ : {ex.Message}");
+                writer.WriteLine($"✖ impossible de créer docs/{itemsDirName}/ : {ex.Message}");
                 return 1;
             }
         }

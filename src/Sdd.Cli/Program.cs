@@ -69,6 +69,9 @@ public static class Program
             "decide" => Decide.Run(root, args[1..]),
             "trace" => Trace.Run(root, args[1..]),
             "agent-brief" => Brief.Run(root, args[1..]),
+            "backlog" => Agile.BacklogRun(root, args[1..]),
+            "sprint" => Agile.SprintRun(root, args[1..]),
+            "task" => Agile.TaskRun(root, args[1..]),
             "--version" or "-v" => PrintVersion(),
             "help" or "--help" or "-h" => PrintUsage(),
             _ => UnknownCommand(args[0]),
@@ -115,23 +118,30 @@ public static class Program
     private static int PrintUsage()
     {
         Console.WriteLine("""
-            sdd — SDD-Kit CLI (v1 complète : P1–P4)
+            sdd — SDD-Kit CLI (modes classic & agile · langues fr|en|es)
 
             Usage :
-              sdd init --projet <nom> [--lang fr|en]
+              sdd init --projet <nom> [--lang fr|en|es] [--mode classic|agile]
                                          initialise un projet SDD greenfield dans le cwd
-                                         (artefacts générés dans la langue du projet ; défaut en)
-              sdd adopt --projet <nom> [--lang fr|en]
+                                         (défaut : lang=en, mode=classic)
+              sdd adopt --projet <nom> [--lang fr|en|es] [--mode classic|agile]
                                          onramp brownfield : audit → BACKLOG, puis infrastructures SDD
-              sdd new <FAMILLE>          crée docs/specs/SPEC-<FAMILLE>.md dans la langue du projet
-                                         (Brouillon, placeholders, zéro prose inventée)
-              sdd lint [--ci]            arbitre SDD-L001..L008 (--ci : sortie condensée + exit code CI)
-              sdd status                 tableau ASCII normatif (Annexe A)
+              sdd new <FAMILLE>          crée SPEC-<FAMILLE>.md (classic) ou EPIC-<FAMILLE>.md (agile)
+                                         dans la langue du projet (zéro prose inventée)
+              sdd lint [--ci]            arbitre SDD-L001..L008 (classic) ou SDD-A001..A004 (agile)
+              sdd status                 tableau ASCII normatif (classic ou agile)
               sdd decide <SPEC> <Dn> "<texte>" --ratifiee
                                          ratifie une décision + Historique + commit atomique
               sdd trace <REQ>            commits, phases, tâches et statut global d'une REQ
-              sdd agent-brief <SPEC> <Pn> --pour <agent>
+              sdd agent-brief <SPEC|EPIC> <Pn|T-ID|UC-ID> --pour <agent>
                                          prompt auto-suffisant pour agent borné
+              sdd backlog add "<desc>" [--prio P1|P2|P3] [--origin <src>]
+                                         ajoute une entrée datée dans docs/BACKLOG.md
+              sdd sprint start "<objectif>" | sdd sprint close [--force]
+                                         démarre ou clôture le sprint actif (docs/SPRINT.md)
+              sdd task add <UC-ID|bug|chore|tech> "<titre>" --verify "<cmd>"
+                                         ajoute une tâche vérifiable au sprint actif
+              sdd task done <T-ID>       marque une tâche du sprint comme terminée
               sdd --version              version installée
               sdd help                   ce texte
 
@@ -146,6 +156,7 @@ public static class Program
     {
         string? nom = null;
         string lang = Locale.Default;
+        string mode = ProjectMode.Default;
         for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--projet" && i + 1 < args.Length)
@@ -156,16 +167,20 @@ public static class Program
             {
                 lang = args[++i];
             }
+            else if (args[i] == "--mode" && i + 1 < args.Length)
+            {
+                mode = args[++i];
+            }
             else
             {
-                Err($"argument inconnu : « {args[i]} » — usage : sdd init --projet <nom> [--lang {Locale.Describe()}]");
+                Err($"argument inconnu : « {args[i]} » — usage : sdd init --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]");
                 return 1;
             }
         }
 
         if (string.IsNullOrWhiteSpace(nom))
         {
-            Err($"usage : sdd init --projet <nom> [--lang {Locale.Describe()}]");
+            Err($"usage : sdd init --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]");
             return 1;
         }
 
@@ -175,7 +190,14 @@ public static class Program
             return 1;
         }
 
+        if (!ProjectMode.IsSupported(mode))
+        {
+            Err($"mode invalide : « {mode} » (attendu : {ProjectMode.Describe()})");
+            return 1;
+        }
+
         lang = Locale.Normalize(lang);
+        mode = ProjectMode.Normalize(mode);
 
         if (!Regex.IsMatch(nom, @"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"))
         {
@@ -184,7 +206,7 @@ public static class Program
         }
 
         string root = Directory.GetCurrentDirectory();
-        var files = Scaffold.Build(root, nom, lang);
+        var files = Scaffold.Build(root, nom, lang, mode: mode);
 
         var conflicts = files.Keys.Where(File.Exists).ToList();
         if (conflicts.Count > 0)
@@ -204,12 +226,12 @@ public static class Program
             Console.WriteLine($"  créé  {Relative(root, path)}");
         }
 
-        string specsDir = Path.Combine(root, "docs", "specs");
-        Directory.CreateDirectory(specsDir);
-        Console.WriteLine($"  créé  {Relative(root, specsDir)}/");
+        string itemsDir = Path.Combine(root, "docs", mode == "agile" ? "epics" : "specs");
+        Directory.CreateDirectory(itemsDir);
+        Console.WriteLine($"  créé  {Relative(root, itemsDir)}/");
 
         Console.WriteLine();
-        Console.WriteLine($"Projet SDD « {nom} » initialisé (langue {lang}, doctrine v{DoctrineVersion} pin).");
+        Console.WriteLine($"Projet SDD « {nom} » initialisé (mode {mode}, langue {lang}, doctrine v{DoctrineVersion} pin).");
         Console.WriteLine("Premier réflexe : commit initial contenant tous ces artefacts, puis `sdd new <FAMILLE>`.");
         return 0;
     }
@@ -238,37 +260,50 @@ public static class Program
             return 1;
         }
 
-        // artefacts générés dans la langue déclarée par le projet (défaut : en)
-        string lang = TomlLite.Load(root).EffectiveLang;
+        TomlLite.ProjectMeta meta = TomlLite.Load(root);
+        string lang = meta.EffectiveLang;
+        string mode = meta.EffectiveMode;
+        bool agile = meta.IsAgile;
 
         string date = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        string target = Path.Combine(root, "docs", "specs", $"SPEC-{famille}.md");
+        string target = agile
+            ? Path.Combine(root, "docs", "epics", $"EPIC-{famille}.md")
+            : Path.Combine(root, "docs", "specs", $"SPEC-{famille}.md");
         if (File.Exists(target))
         {
-            Err($"{Relative(root, target)} existe déjà — la CLI n'écrase pas une spec en cours de ratification.");
+            Err($"{Relative(root, target)} existe déjà — la CLI n'écrase pas un document existant.");
             return 1;
         }
 
-        string content = Resource($"spec-template.{lang}.md")
+        string template = agile ? $"epic-template.{lang}.md" : $"spec-template.{lang}.md";
+        string content = Resource(template)
             .Replace("{{FAMILLE}}", famille)
             .Replace("{{DATE}}", date);
 
         Write(root, target, content);
-        Console.WriteLine($"  créé  {Relative(root, target)}  ({lang})");
+        Console.WriteLine($"  créé  {Relative(root, target)}  ({lang}, {mode})");
 
         string agentState = Path.Combine(root, "docs", "AGENT_STATE.md");
-        if (RegisterInFlight(agentState, famille, date, lang))
+        if (RegisterInFlight(agentState, famille, date, lang, mode))
         {
-            Console.WriteLine($"  mis à jour  {Relative(root, agentState)} (spécification en vol)");
+            Console.WriteLine($"  mis à jour  {Relative(root, agentState)} ({(agile ? "épique en vol" : "spécification en vol")})");
         }
 
         Console.WriteLine();
-        Console.WriteLine("Brouillon squelette : chaque placeholder est du texte à écrire par l'humain, jamais par l'outil.");
-        Console.WriteLine($"Prochaine étape : ratification par le responsable, puis commit « docs({famille.ToLowerInvariant()}): ... ».");
+        if (agile)
+        {
+            Console.WriteLine("Épique squelette : complétez l'objectif et les cas d'usage (UC-*), puis lancez `sdd sprint start` / `sdd task add`.");
+        }
+        else
+        {
+            Console.WriteLine("Brouillon squelette : chaque placeholder est du texte à écrire par l'humain, jamais par l'outil.");
+            Console.WriteLine($"Prochaine étape : ratification par le responsable, puis commit « docs({famille.ToLowerInvariant()}): ... ».");
+        }
+
         return 0;
     }
 
-    private static bool RegisterInFlight(string agentStatePath, string famille, string date, string lang)
+    private static bool RegisterInFlight(string agentStatePath, string famille, string date, string lang, string mode)
     {
         if (!File.Exists(agentStatePath))
         {
@@ -276,12 +311,13 @@ public static class Program
         }
 
         string text = File.ReadAllText(agentStatePath);
-        string entry = Scaffold.InFlightEntry(lang, famille, date);
+        string entry = Scaffold.InFlightEntry(lang, famille, date, mode);
         string marker = Scaffold.EnVolMarker(lang);
         string section = Scaffold.InFlightSection(lang);
-        if (text.Contains($"SPEC-{famille}.md —", StringComparison.Ordinal))
+        string token = ProjectMode.IsAgile(mode) ? $"EPIC-{famille}.md —" : $"SPEC-{famille}.md —";
+        if (text.Contains(token, StringComparison.Ordinal))
         {
-            return false; // déjà consignée (Brouillon ou Draft, selon la locale)
+            return false; // déjà consignée
         }
 
         int idx = text.IndexOf(section, StringComparison.Ordinal);

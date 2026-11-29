@@ -29,18 +29,28 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
-  <!-- WithCulture=false : sinon MSBuild lit « .fr »/« .en » comme une culture et
+  <!-- WithCulture=false : sinon MSBuild lit « .fr »/« .en »/« .es » comme une culture et
        deplace les fichiers dans des satellite assemblies (nom logique identique,
        inaccessible depuis l'assembly principale). -->
   <ItemGroup>
     <EmbeddedResource Include="resources/DOCTRINE.fr.md" WithCulture="false" />
     <EmbeddedResource Include="resources/DOCTRINE.en.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/DOCTRINE.es.md" WithCulture="false" />
     <EmbeddedResource Include="resources/spec-template.fr.md" WithCulture="false" />
     <EmbeddedResource Include="resources/spec-template.en.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/spec-template.es.md" WithCulture="false" />
     <EmbeddedResource Include="resources/AGENT_STATE.fr.md" WithCulture="false" />
     <EmbeddedResource Include="resources/AGENT_STATE.en.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/AGENT_STATE.es.md" WithCulture="false" />
     <EmbeddedResource Include="resources/BACKLOG.fr.md" WithCulture="false" />
     <EmbeddedResource Include="resources/BACKLOG.en.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/BACKLOG.es.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/epic-template.fr.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/epic-template.en.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/epic-template.es.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/SPRINT.fr.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/SPRINT.en.md" WithCulture="false" />
+    <EmbeddedResource Include="resources/SPRINT.es.md" WithCulture="false" />
   </ItemGroup>
 
 </Project>

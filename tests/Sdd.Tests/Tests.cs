@@ -68,6 +68,10 @@ public static class Tests
             Test_Lint_Regressions(sandbox);
             Test_Adopt_Regressions(sandbox);
             Test_Decide_HistoriqueMultiligne(sandbox);
+            Test_Locale_Es(sandbox);
+            Test_Agile_Init_And_Epic(sandbox);
+            Test_Agile_Backlog_Sprint_Tasks(sandbox);
+            Test_Agile_Lint_Status_Brief(sandbox);
         }
         finally
         {
@@ -1331,6 +1335,182 @@ public static class Tests
         Check(idxV10 >= 0 && idxCont == idxV10 + 1, "la ligne de continuation de v1.0 reste collée à v1.0");
         Check(idxV11 == idxCont + 1, "v1.1 est insérée après la continuation de v1.0");
         Check(SpecModel.ResolvePath(dir, "../../etc/passwd") is null, "ResolvePath rejette le path traversal");
+    }
+
+    private static void Test_Locale_Es(string sandbox)
+    {
+        Console.WriteLine("T47 — --lang es : artefacts ES complets, lint trilingue et garde L008");
+        string dir = FreshProject(sandbox, "locale-es");
+        var (exitInit, _) = RunCli(dir, "init", "--projet", "mi-app", "--lang", "es");
+        Check(exitInit == 0, "init --lang es exit 0");
+        Check(Read(Path.Combine(dir, "sdd.toml")).Contains("lang = \"es\"", StringComparison.Ordinal), "sdd.toml : lang = es");
+        Check(Read(Path.Combine(dir, "docs", "DOCTRINE.md")).StartsWith("# Doctrina SDD-Kit v1.1", StringComparison.Ordinal), "DOCTRINE ES");
+        Check(Read(Path.Combine(dir, "docs", "BACKLOG.md")).Contains("## Entradas", StringComparison.Ordinal), "BACKLOG ES");
+
+        var (exitNew, _) = RunCli(dir, "new", "FACTURACION");
+        Check(exitNew == 0, "new FACTURACION exit 0");
+        string spec = Read(Path.Combine(dir, "docs", "specs", "SPEC-FACTURACION.md"));
+        Check(spec.Contains("**Dado**", StringComparison.Ordinal) && spec.Contains("**Cuando**", StringComparison.Ordinal)
+              && spec.Contains("**Entonces**", StringComparison.Ordinal), "spec ES : quatuor GWT espagnol");
+        Check(spec.Contains("## Historial", StringComparison.Ordinal) && spec.Contains("## Decisiones", StringComparison.Ordinal),
+              "spec ES : sections espagnoles");
+
+        var (exitLint, lintOut) = RunLint(dir);
+        Check(exitLint == 0 && lintOut.Contains("0 erreurs", StringComparison.Ordinal), "lint sur projet ES : 0 erreur");
+        Check(!lintOut.Contains("SDD-L008", StringComparison.Ordinal), "artefacts ES générés sans faux positif L008");
+
+        // En espagnol, les mots espagnols (hallazgo/pospuesta) sont légitimes ; seul "owner" déclenche L008
+        Check(Lint.BlacklistFor("es").Count == 1 && Lint.BlacklistFor("es")[0] == "owner",
+              "BlacklistFor(es) ne signale que l'anglicisme 'owner'");
+
+        string dirAdopt = FreshProject(sandbox, "adopt-es");
+        Check(RunCli(dirAdopt, "adopt", "--projet", "legacy", "--lang", "es").exit == 0, "adopt --lang es exit 0");
+        Check(Read(Path.Combine(dirAdopt, "sdd.toml")).Contains("lang = \"es\"", StringComparison.Ordinal), "adopt persiste lang = es");
+    }
+
+    private static void Test_Agile_Init_And_Epic(string sandbox)
+    {
+        Console.WriteLine("T48 — mode agile : init --mode agile, épiques avec UCs, adopt --mode agile");
+        string dirBad = FreshProject(sandbox, "agile-bad");
+        Check(RunCli(dirBad, "init", "--projet", "p", "--mode", "waterfall").exit != 0, "mode inconnu → refus");
+        Check(!File.Exists(Path.Combine(dirBad, "sdd.toml")), "aucun fichier créé après mode invalide");
+
+        string dir = FreshProject(sandbox, "agile-init");
+        var (exit, _) = RunCli(dir, "init", "--projet", "app-agile", "--lang", "es", "--mode", "agile");
+        Check(exit == 0, "init --mode agile --lang es exit 0");
+        Check(Read(Path.Combine(dir, "sdd.toml")).Contains("mode = \"agile\"", StringComparison.Ordinal), "sdd.toml persiste mode = agile");
+        Check(Directory.Exists(Path.Combine(dir, "docs", "epics")), "docs/epics/ créé");
+        Check(File.Exists(Path.Combine(dir, "docs", "SPRINT.md")), "docs/SPRINT.md créé");
+
+        var (exitNew, _) = RunCli(dir, "new", "AUTH");
+        Check(exitNew == 0, "sdd new AUTH en mode agile exit 0");
+        string epicPath = Path.Combine(dir, "docs", "epics", "EPIC-AUTH.md");
+        Check(File.Exists(epicPath), "docs/epics/EPIC-AUTH.md créé (au lieu de SPEC-)");
+        string epic = Read(epicPath);
+        Check(epic.Contains("### UC-AUTH01:", StringComparison.Ordinal) && epic.Contains("**Dado**", StringComparison.Ordinal),
+              "épique contient un cas d'usage UC-AUTH01 avec GWT ES");
+
+        string dirAdopt = FreshProject(sandbox, "agile-adopt");
+        Check(RunCli(dirAdopt, "adopt", "--projet", "brown-agile", "--lang", "en", "--mode", "agile").exit == 0,
+              "adopt --mode agile exit 0");
+        Check(Directory.Exists(Path.Combine(dirAdopt, "docs", "epics")) && File.Exists(Path.Combine(dirAdopt, "docs", "SPRINT.md")),
+              "adopt agile crée docs/epics/ et docs/SPRINT.md");
+    }
+
+    private static void Test_Agile_Backlog_Sprint_Tasks(string sandbox)
+    {
+        Console.WriteLine("T49 — mode agile : cycle backlog → sprint start → task add/done → sprint close + archive");
+        string dir = FreshProject(sandbox, "agile-flow");
+        RunCli(dir, "init", "--projet", "flow", "--lang", "es", "--mode", "agile");
+        RunCli(dir, "new", "AUTH");
+
+        // 1) Backlog add
+        var (b1, _) = RunCli(dir, "backlog", "add", "Soporte login OAuth", "--prio", "P1", "--origin", "producto");
+        var (b2, _) = RunCli(dir, "backlog", "add", "Exportar CSV", "--prio", "P2");
+        string backlog = Read(Path.Combine(dir, "docs", "BACKLOG.md"));
+        Check(b1 == 0 && b2 == 0, "sdd backlog add exit 0");
+        Check(backlog.Contains("**BKL-001** [P1]", StringComparison.Ordinal) && backlog.Contains("**BKL-002** [P2]", StringComparison.Ordinal),
+              "entrées BKL-001 et BKL-002 numérotées séquentiellement");
+
+        // 2) Tâche sans sprint actif → refus
+        Check(RunCli(dir, "task", "add", "UC-AUTH01", "Endpoint login", "--verify", "dotnet test").exit != 0,
+              "task add sans sprint actif → refus");
+
+        // 3) Sprint start S-01 + refus double start
+        Check(RunCli(dir, "sprint", "start", "Entregar login básico").exit == 0, "sprint start S-01 exit 0");
+        Check(RunCli(dir, "sprint", "start", "Otro sprint").exit != 0, "double sprint start refusé");
+
+        // 4) Task add : UC valide, chore valide, UC inconnu refusé, sans --verify refusé
+        Check(RunCli(dir, "task", "add", "UC-AUTH01", "Endpoint POST /login", "--verify", "dotnet test --filter Login").exit == 0,
+              "task add T-01 liée à UC-AUTH01 exit 0");
+        Check(RunCli(dir, "task", "add", "chore", "Limitar intentos", "--verify", "dotnet test --filter Rate").exit == 0,
+              "task add T-02 tag chore exit 0");
+        Check(RunCli(dir, "task", "add", "UC-INEXISTANT99", "Fantôme", "--verify", "echo ok").exit != 0,
+              "task add sur UC inexistant → refus");
+        Check(RunCli(dir, "task", "add", "bug", "Sans verify").exit != 0, "task add sans --verify → refus");
+
+        // 5) Close refusé tant qu'il reste des tâches ouvertes
+        Check(RunCli(dir, "task", "done", "T-01").exit == 0, "task done T-01 exit 0");
+        Check(RunCli(dir, "sprint", "close").exit != 0, "sprint close refusé avec tâche T-02 ouverte (honnêteté)");
+        Check(RunCli(dir, "task", "done", "T-02").exit == 0, "task done T-02 exit 0");
+        Check(RunCli(dir, "sprint", "close").exit == 0, "sprint close exit 0 une fois toutes tâches terminées");
+
+        string archive = Read(Path.Combine(dir, "docs", "SPRINTS-ARCHIVE.md"));
+        Check(archive.Contains("## S-01 — Entregar login básico", StringComparison.Ordinal)
+              && archive.Contains("2/2 tâches terminées", StringComparison.Ordinal),
+              "S-01 archivé dans docs/SPRINTS-ARCHIVE.md");
+
+        // 6) Sprint suivant = S-02 + close --force autorisé
+        Check(RunCli(dir, "sprint", "start", "Segunda iteración").exit == 0, "sprint start S-02 exit 0");
+        Check(Read(Path.Combine(dir, "docs", "SPRINT.md")).Contains("**ID**: S-02", StringComparison.Ordinal), "numérotation séquentielle S-02");
+        RunCli(dir, "task", "add", "bug", "Fix pendiente", "--verify", "dotnet test");
+        Check(RunCli(dir, "sprint", "close", "--force").exit == 0, "sprint close --force autorisé avec tâche ouverte");
+        Check(Read(Path.Combine(dir, "docs", "SPRINTS-ARCHIVE.md")).Contains("S-02", StringComparison.Ordinal), "S-02 archivé");
+    }
+
+    private static void Test_Agile_Lint_Status_Brief(string sandbox)
+    {
+        Console.WriteLine("T50 — mode agile : lint (SDD-A001..A004), status ASCII honnête et agent-brief ciblé");
+        string dir = FreshProject(sandbox, "agile-lint");
+        RunCli(dir, "init", "--projet", "shop", "--lang", "en", "--mode", "agile");
+        RunCli(dir, "new", "CHECKOUT");
+
+        // Projet propre juste initialisé : 0 erreur
+        var (exitClean, outClean) = RunLint(dir);
+        Check(exitClean == 0 && outClean.Contains("0 erreurs", StringComparison.Ordinal), "projet agile propre : 0 erreur");
+
+        // Sprint vide → status honnête : 0 % (jamais 100 %)
+        RunCli(dir, "sprint", "start", "Checkout MVP");
+        string statusEmpty = Capture(dir, "status");
+        Check(statusEmpty.Contains("agile · v1.1", StringComparison.Ordinal)
+              && statusEmpty.Contains("ÉPIQUES", StringComparison.Ordinal)
+              && statusEmpty.Contains("CAS D'USAGE", StringComparison.Ordinal)
+              && statusEmpty.Contains("0 %", StringComparison.Ordinal),
+              "status agile affiche ÉPIQUES/CAS D'USAGE et 0 % sur sprint sans tâches");
+
+        // Ajout 2 tâches, 1 terminée → 50 % + agent-brief ciblé
+        RunCli(dir, "task", "add", "UC-CHECKOUT01", "Compute totals", "--verify", "dotnet test --filter Totals");
+        RunCli(dir, "task", "add", "tech", "Add metrics", "--verify", "dotnet test --filter Metrics");
+        RunCli(dir, "task", "done", "T-01");
+        string statusHalf = Capture(dir, "status");
+        Check(statusHalf.Contains("50 %", StringComparison.Ordinal), "status agile affiche 50 % (1/2 tâches)");
+
+        var (exitBrief, briefOut) = RunCli(dir, "agent-brief", "EPIC-CHECKOUT", "T-01", "--pour", "dev-agent");
+        Check(exitBrief == 0, "agent-brief agile exit 0");
+        Check(briefOut.Contains("T-01", StringComparison.Ordinal)
+              && briefOut.Contains("dotnet test --filter Totals", StringComparison.Ordinal)
+              && briefOut.Contains("UC-CHECKOUT01", StringComparison.Ordinal),
+              "agent-brief agile inclut tâche T-01, commande verify et UC-CHECKOUT01");
+
+        // Injecter volontairement les 4 erreurs SDD-A001..A004
+        File.WriteAllText(Path.Combine(dir, "docs", "epics", "EPIC-BROKEN.md"),
+            """
+            # Epic: BROKEN
+            **Version**: 1.0
+            **Status**: Closed
+            **Created**: 2026-11-29
+
+            ## Goal
+            See EPIC-GHOST for details.
+
+            ## Use cases
+
+            ### UC-BROKEN01: Missing then
+            **Given** a user
+            **When** clicking pay
+
+            ## Decisions
+            - **D1** Payment provider — [TO RATIFY]
+            """);
+        File.AppendAllText(Path.Combine(dir, "docs", "SPRINT.md"),
+            "- [ ] **T-03** [UC-MISSING99] Bad task | verify: \n");
+
+        var (exitErr, outErr) = RunLint(dir);
+        Check(exitErr == 1, "lint agile détecte les erreurs (exit 1)");
+        Check(outErr.Contains("SDD-A001", StringComparison.Ordinal), "SDD-A001 détecte UC sans GWT");
+        Check(outErr.Contains("SDD-A002", StringComparison.Ordinal), "SDD-A002 détecte tâche sans verify / UC introuvable");
+        Check(outErr.Contains("SDD-A003", StringComparison.Ordinal), "SDD-A003 détecte épique close avec décision non ratifiée");
+        Check(outErr.Contains("SDD-A004", StringComparison.Ordinal), "SDD-A004 détecte référence EPIC-GHOST fantôme");
     }
 
     /// <summary>Lance un exécutable externe et capture stdout+stderr (l'exemple est un script bash).</summary>

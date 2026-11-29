@@ -14,6 +14,12 @@ public static class Brief
     public static int Run(string root, string[] args, TextWriter? writer = null)
     {
         writer ??= Console.Out;
+        TomlLite.ProjectMeta metaCheck = TomlLite.Load(root);
+        if (metaCheck.IsAgile)
+        {
+            return Agile.BriefRun(root, metaCheck, args, writer);
+        }
+
         string agent = "agent";
         var positional = new List<string>();
         for (int i = 0; i < args.Length; i++)

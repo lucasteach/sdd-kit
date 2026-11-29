@@ -19,6 +19,10 @@ public static class Status
     {
         writer ??= Console.Out;
         TomlLite.ProjectMeta meta = TomlLite.Load(root);
+        if (meta.IsAgile)
+        {
+            return Agile.StatusRun(root, meta, writer);
+        }
 
         string project = meta.Nom.Length > 0 ? meta.Nom : "(sans sdd.toml)";
         string doctrine = meta.Doctrine.Length > 0 ? meta.Doctrine : "?";
@@ -38,24 +42,26 @@ public static class Status
 
         // micro-fix audit II : « en vol » UNIQUEMENT depuis AGENT_STATE (aucune
         // heuristique de nom — tout fichier s'appelle SPEC-… — ni P1 forcé).
-        string enVolSpec = CellValue(agentState, "Spec de référence", "Reference spec");
-        string phaseActive = CellValue(agentState, "Phase active", "Active phase");
+        string enVolSpec = CellValue(agentState, "Spec de référence", "Reference spec", "Spec de referencia");
+        string phaseActive = CellValue(agentState, "Phase active", "Active phase", "Fase activa");
         string enVolToken = SpecToken(enVolSpec) ?? "";
         string enVolName = specs.FirstOrDefault(s => s.Name == enVolToken)?.Name ?? "";
         string phaseId = Regex.Match(phaseActive, @"P\d+").Value;
 
-        // compteurs : dérivés SEULEMENT du **Statut** réel de chaque spec (FR ou EN)
+        // compteurs : dérivés SEULEMENT du **Statut** réel de chaque spec (FR, EN ou ES)
         int brouillon = 0, approuvees = 0, enPhase = 0;
         foreach (SpecInfo s in specs)
         {
             if (s.Statut.Contains("en phase", StringComparison.OrdinalIgnoreCase)
+                || s.Statut.Contains("en fase", StringComparison.OrdinalIgnoreCase)
                 || s.Statut.Contains("in flight", StringComparison.OrdinalIgnoreCase)
                 || s.Statut.Contains("in phase", StringComparison.OrdinalIgnoreCase))
             {
                 enPhase++;
             }
             else if (s.Statut.Contains("approuv", StringComparison.OrdinalIgnoreCase)
-                     || s.Statut.Contains("approved", StringComparison.OrdinalIgnoreCase))
+                     || s.Statut.Contains("approved", StringComparison.OrdinalIgnoreCase)
+                     || s.Statut.Contains("aprobad", StringComparison.OrdinalIgnoreCase))
             {
                 approuvees++;
             }
@@ -74,12 +80,16 @@ public static class Status
                 if (line.Contains("ratifiée", StringComparison.OrdinalIgnoreCase)
                     || line.Contains("approuvée", StringComparison.OrdinalIgnoreCase)
                     || line.Contains("ratified", StringComparison.OrdinalIgnoreCase)
-                    || line.Contains("approved", StringComparison.OrdinalIgnoreCase))
+                    || line.Contains("approved", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("ratificada", StringComparison.OrdinalIgnoreCase)
+                    || line.Contains("aprobada", StringComparison.OrdinalIgnoreCase))
                 {
                     decRat++;
                 }
                 else if (line.Contains("différée", StringComparison.OrdinalIgnoreCase)
-                         || line.Contains("deferred", StringComparison.OrdinalIgnoreCase))
+                         || line.Contains("deferred", StringComparison.OrdinalIgnoreCase)
+                         || line.Contains("diferida", StringComparison.OrdinalIgnoreCase)
+                         || line.Contains("pospuesta", StringComparison.OrdinalIgnoreCase))
                 {
                     decDiff++;
                 }
@@ -114,7 +124,8 @@ public static class Status
             if (line.StartsWith("## ", StringComparison.Ordinal))
             {
                 inTasks = line.StartsWith("## Tâches bornées", StringComparison.Ordinal)
-                          || line.StartsWith("## Bounded tasks", StringComparison.Ordinal);
+                          || line.StartsWith("## Bounded tasks", StringComparison.Ordinal)
+                          || line.StartsWith("## Tareas acotadas", StringComparison.Ordinal);
                 continue;
             }
 
@@ -320,13 +331,17 @@ public static class Status
                 }
 
                 if (line.StartsWith("**Statut**", StringComparison.Ordinal)
-                    || line.StartsWith("**Status**", StringComparison.Ordinal))
+                    || line.StartsWith("**Status**", StringComparison.Ordinal)
+                    || line.StartsWith("**Estado**", StringComparison.Ordinal))
                 {
                     info.Statut = line.Substring(line.IndexOf(':') + 1).Trim();
                 }
 
-                if (line.StartsWith("## Décisions", StringComparison.Ordinal) || line.StartsWith("## Decisions", StringComparison.Ordinal)) { inDecisions = true; inPhases = false; continue; }
-                if (line.StartsWith("## Phases", StringComparison.Ordinal)) { inPhases = true; inDecisions = false; continue; }
+                if (line.StartsWith("## Décisions", StringComparison.Ordinal)
+                    || line.StartsWith("## Decisions", StringComparison.Ordinal)
+                    || line.StartsWith("## Decisiones", StringComparison.Ordinal)) { inDecisions = true; inPhases = false; continue; }
+                if (line.StartsWith("## Phases", StringComparison.Ordinal)
+                    || line.StartsWith("## Fases", StringComparison.Ordinal)) { inPhases = true; inDecisions = false; continue; }
                 if (line.StartsWith("## ", StringComparison.Ordinal)) { inDecisions = false; inPhases = false; }
 
                 if (inDecisions && Regex.IsMatch(line, @"^-\s+\*\*D\d+\*\*"))

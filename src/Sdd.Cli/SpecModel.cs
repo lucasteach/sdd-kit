@@ -88,13 +88,13 @@ public sealed class SpecModel
 
     public int SectionStart(string header) => Md.FirstHeader(_lines, header) + 1;
 
-    /// <summary>Remplace una línea en el índice indicado.</summary>
+    /// <summary>Remplace une ligne à l'indice indiqué.</summary>
     public void SetLine(int index, string value) => _lines[index] = value;
 
-    /// <summary>Inserta una línea en el índice indicado.</summary>
+    /// <summary>Insère une ligne à l'indice indiqué.</summary>
     public void InsertLine(int index, string value) => _lines.Insert(index, value);
 
-    /// <summary>Première section trouvée parmi plusieurs titres acceptés (FR/EN).</summary>
+    /// <summary>Première section trouvée parmi plusieurs titres acceptés (FR/EN/ES).</summary>
     public int SectionStartAny(params string[] headers)
     {
         foreach (string h in headers)
@@ -141,7 +141,7 @@ public sealed class SpecModel
     public List<(int Index, string Text)> DecisionLines()
     {
         var result = new List<(int, string)>();
-        int start = SectionStartAny("## Décisions", "## Decisions");
+        int start = SectionStartAny("## Décisions", "## Decisions", "## Decisiones");
         if (start <= 0)
         {
             return result;
@@ -193,7 +193,7 @@ public sealed class SpecModel
     public List<(string Phase, string Contenu, string Jalon, string Statut, int Line)> PhaseRows()
     {
         var result = new List<(string, string, string, string, int)>();
-        int start = SectionStart("## Phases");
+        int start = SectionStartAny("## Phases", "## Implementation phases", "## Fases");
         if (start <= 0)
         {
             return result;
@@ -217,7 +217,7 @@ public sealed class SpecModel
 
     public string Version()
     {
-        int i = FindLine("**Version**");
+        int i = FindLineAny("**Version**", "**Versión**");
         if (i < 0)
         {
             return "";

@@ -79,14 +79,15 @@ public static class Decide
         //     une spec héritée sans Version ni Historique produisait des bumps « v »
         //     fantômes et des insertions à l'aveugle (document corrompu en silence).
         var manquants = new List<string>();
-        if (spec.FindLine("**Version**") < 0 || spec.Version().Length == 0)
+        int vCheck = spec.FindLineAny("**Version**", "**Versión**");
+        if (vCheck < 0 || spec.Version().Length == 0)
         {
             manquants.Add("la ligne « **Version** : X.Y »");
         }
 
-        if (spec.FindLineAny("## Historique", "## History") < 0)
+        if (spec.FindLineAny("## Historique", "## History", "## Historial") < 0)
         {
-            manquants.Add("la section « ## Historique » / « ## History »");
+            manquants.Add("la section « ## Historique » / « ## History » / « ## Historial »");
         }
 
         if (manquants.Count > 0)
@@ -127,12 +128,12 @@ public static class Decide
         string oldVer = spec.Version();
         string[] partsV = oldVer.Split('.');
         string newVer = $"{partsV[0]}.{int.Parse(partsV[1], CultureInfo.InvariantCulture) + 1}";
-        int vIdx = spec.FindLine("**Version**");
+        int vIdx = spec.FindLineAny("**Version**", "**Versión**");
         spec.SetLine(vIdx, Regex.Replace(spec.Lines[vIdx], @"\d+\.\d+", newVer));
 
         string histEntry = $"- v{newVer} ({now}) : décision {dId} ratifiée par le responsable";
         {
-            int histLine = spec.FindLineAny("## Historique", "## History");
+            int histLine = spec.FindLineAny("## Historique", "## History", "## Historial");
             int end = spec.SectionEnd(histLine + 1);
             int last = histLine;
             for (int i = histLine + 1; i < end; i++)
