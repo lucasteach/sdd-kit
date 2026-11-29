@@ -1,0 +1,11 @@
+┌──────────────────────────────────────────────────────────────┐
+│  SDD-Kit · hello-sdd                  doctrina v1.1 (pin)    │
+├──────────────────────────────────────────────────────────────┤
+│  SPECS            1   Borrador 0 · Aprobada 0 · En fase 1    │
+│  DECISIONES       1   ratificada 0 · diferida 0 · abierta 1  │
+│  BACKLOG          0   abierto 0 · cerrado 0                  │
+│  TAREAS ACOTADAS  0   verdes 0 · rojas 0                     │
+├──────────────────────────────────────────────────────────────┤
+│  EN VUELO  SPEC-HELLO · P1 ([POR RATIFICAR])        ◐ 0 %    │
+│  HITO      P1 — [POR RATIFICAR]                              │
+└──────────────────────────────────────────────────────────────┘

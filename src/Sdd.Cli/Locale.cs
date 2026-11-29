@@ -25,4 +25,11 @@ public static class Locale
 
     /// <summary>Retourne true si la locale demandée est l'espagnol (normalise au passage).</summary>
     public static bool IsSpanish(string? lang) => Normalize(lang) == "es";
+
+    /// <summary>
+    /// Langue d'affichage du dashboard/UI : suit la langue déclarée dans <c>sdd.toml</c>,
+    /// ou <c>fr</c> si le champ <c>lang</c> est absent (rétrocompatibilité Annexe A pré-v1.1).
+    /// </summary>
+    public static string DisplayLang(string? declaredLang) =>
+        string.IsNullOrWhiteSpace(declaredLang) ? "fr" : Normalize(declaredLang);
 }

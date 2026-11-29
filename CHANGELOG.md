@@ -3,6 +3,24 @@
 All notable changes to `sdd` (SDD-Kit CLI) are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/) (decision D5).
 
+## [1.2.0] - 2026-11-29
+### Added
+- **Mode agile (`--mode agile`)** en complément du mode classique (`--mode classic`, défaut rétrocompatible) dans `sdd.toml` (`[projet] mode`) :
+  - `sdd init --mode agile` et `sdd adopt --mode agile` créent `docs/epics/` et un sprint actif commité `docs/SPRINT.md`.
+  - `sdd new <FAMILLE>` génère `docs/epics/EPIC-<FAMILLE>.md` avec ses cas d'usage (`UC-*`) intégrés (FR/EN/ES).
+  - Nouvelles commandes : `sdd backlog add`, `sdd sprint start|close [--force]` (avec archivage séquentiel `docs/SPRINTS-ARCHIVE.md`), `sdd task add|done`.
+  - Linter agile (`SDD-A001..A004` + `SDD-L008`), dashboard ASCII agile (honnêteté : 0 tâche = `0 %`), et `sdd agent-brief <EPIC> <T-ID|UC-ID>` ciblé.
+- **Support complet de l'espagnol (`--lang es`)** : templates embarqués (`DOCTRINE.es.md`, `spec-template.es.md`, `AGENT_STATE.es.md`, `BACKLOG.es.md`, `epic-template.es.md`, `SPRINT.es.md`), lint trilingue (`Dado/Cuando/Entonces`, `## Decisiones`, `## Fases`, `## Historial`, `## Entradas`) et garde `SDD-L008` adaptée.
+- **Dashboard ASCII localisé (FR / EN / ES)** dans les deux modes (`classic` et `agile`) selon `[projet] lang` (les projets pré-v1.1 sans `lang` conservent le rendu normatif FR byte-identique).
+- **Manuels utilisateur complets** : `docs/MANUAL.md` (EN), `docs/MANUAL.es.md` (ES), `docs/MANUAL.fr.md` (FR).
+- Exemple `hello-sdd` étendu aux 3 langues (`demo.sh [fr|en|es]`) avec `dashboard.en.txt` régénéré en anglais et `dashboard.es.txt` auto-vérifié.
+### Fixed
+- `Lint.CheckDecisions`/`CheckPhases`/`CheckBacklog` : correction d'un off-by-one sur section absente.
+- `Lint.CheckMagicNumbers` (`SDD-L006`) : correction de la parité des clôtures de blocs code.
+- `Adopt.ScanFiles` & `DetectFalseConfirmations` : exclusion fiable de `.git`/`node_modules`/`wwwroot/lib` et détection complète par fichier.
+- `Decide` : préservation des entrées `## Historique` multilignes ; garde *path traversal* sur `SpecModel.ResolvePath` ; lecture async `stderr` dans `Git.Run`.
+- Suite de tests portée à **361 assertions** (T44–T51 : régressions, locale ES, cycle complet mode agile, dashboards trilingues).
+
 ## [1.1.0] - 2026-09-21
 ### Added
 - **Locale par projet** : `sdd init --projet <nom> --lang fr|en` et `sdd adopt --projet <nom> --lang fr|en` ; `sdd.toml` porte `[projet] lang`, **défaut `en`**. `sdd new` génère le template de la langue déclarée.

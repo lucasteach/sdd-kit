@@ -1,11 +1,11 @@
 ┌──────────────────────────────────────────────────────────────┐
 │  SDD-Kit · hello-sdd                  doctrine v1.1 (pin)    │
 ├──────────────────────────────────────────────────────────────┤
-│  SPECS            1   Brouillon 0 · Approuvée 0 · En phase 1 │
-│  DÉCISIONS        1   ratifiée 0 · différée 0 · ouverte 1    │
-│  BACKLOG          0   ouvert 0 · clos 0                      │
-│  TÂCHES BORNÉES   0   vertes 0 · rouges 0                    │
+│  SPECS            1   Draft 0 · Approved 0 · In flight 1     │
+│  DECISIONS        1   ratified 0 · deferred 0 · open 1       │
+│  BACKLOG          0   open 0 · closed 0                      │
+│  BOUNDED TASKS    0   green 0 · red 0                        │
 ├──────────────────────────────────────────────────────────────┤
-│  EN VOL   SPEC-HELLO · P1 ([TO RATIFY])             ◐ 0 %    │
-│  JALON    P1 — [TO RATIFY]                                   │
+│  IN FLIGHT SPEC-HELLO · P1 ([TO RATIFY])            ◐ 0 %    │
+│  MILESTONE P1 — [TO RATIFY]                                  │
 └──────────────────────────────────────────────────────────────┘

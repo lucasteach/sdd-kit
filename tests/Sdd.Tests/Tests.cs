@@ -72,6 +72,7 @@ public static class Tests
             Test_Agile_Init_And_Epic(sandbox);
             Test_Agile_Backlog_Sprint_Tasks(sandbox);
             Test_Agile_Lint_Status_Brief(sandbox);
+            Test_Dashboard_Trilingue(sandbox);
         }
         finally
         {
@@ -776,7 +777,7 @@ public static class Tests
         string v2 = Capture(Directory.GetCurrentDirectory(), "-v");
         Check(v1.Contains($"sdd {attendue}", StringComparison.Ordinal), $"--version → sdd {attendue}");
         Check(v2.Contains($"sdd {attendue}", StringComparison.Ordinal), "-v idem (aucune littérale dupliquée)");
-        Check(attendue == "1.1.0", "l'assembly est bien 1.1.0 (garde anti-dérive du csproj)");
+        Check(attendue == "1.2.0", "l'assembly est bien 1.2.0 (garde anti-dérive du csproj)");
         Check(v1.Contains("doctrine v1.1", StringComparison.Ordinal), "pin doctrine affiché");
     }
 
@@ -1093,7 +1094,7 @@ public static class Tests
             return;
         }
 
-        foreach (string lang in new[] { "en", "fr" })
+        foreach (string lang in new[] { "en", "fr", "es" })
         {
             var (exit, output) = RunProcess("bash", startup, script, lang);
             Check(exit == 0, $"demo.sh {lang} exit 0 (scénario complet + auto-vérification)");
@@ -1459,14 +1460,14 @@ public static class Tests
         var (exitClean, outClean) = RunLint(dir);
         Check(exitClean == 0 && outClean.Contains("0 erreurs", StringComparison.Ordinal), "projet agile propre : 0 erreur");
 
-        // Sprint vide → status honnête : 0 % (jamais 100 %)
+        // Sprint vide → status honnête : 0 % (jamais 100 %) — labels EN car --lang en
         RunCli(dir, "sprint", "start", "Checkout MVP");
         string statusEmpty = Capture(dir, "status");
         Check(statusEmpty.Contains("agile · v1.1", StringComparison.Ordinal)
-              && statusEmpty.Contains("ÉPIQUES", StringComparison.Ordinal)
-              && statusEmpty.Contains("CAS D'USAGE", StringComparison.Ordinal)
+              && statusEmpty.Contains("EPICS", StringComparison.Ordinal)
+              && statusEmpty.Contains("USE CASES", StringComparison.Ordinal)
               && statusEmpty.Contains("0 %", StringComparison.Ordinal),
-              "status agile affiche ÉPIQUES/CAS D'USAGE et 0 % sur sprint sans tâches");
+              "status agile EN affiche EPICS/USE CASES et 0 % sur sprint sans tâches");
 
         // Ajout 2 tâches, 1 terminée → 50 % + agent-brief ciblé
         RunCli(dir, "task", "add", "UC-CHECKOUT01", "Compute totals", "--verify", "dotnet test --filter Totals");
@@ -1511,6 +1512,32 @@ public static class Tests
         Check(outErr.Contains("SDD-A002", StringComparison.Ordinal), "SDD-A002 détecte tâche sans verify / UC introuvable");
         Check(outErr.Contains("SDD-A003", StringComparison.Ordinal), "SDD-A003 détecte épique close avec décision non ratifiée");
         Check(outErr.Contains("SDD-A004", StringComparison.Ordinal), "SDD-A004 détecte référence EPIC-GHOST fantôme");
+    }
+
+    private static void Test_Dashboard_Trilingue(string sandbox)
+    {
+        Console.WriteLine("T51 — dashboard ASCII localisé (FR/EN/ES) en modes classic et agile (largeur 64 exacte)");
+        foreach (var (lang, expectedClassic, expectedAgile) in new[]
+        {
+            ("fr", "TÂCHES BORNÉES", "ÉPIQUES"),
+            ("en", "BOUNDED TASKS", "EPICS"),
+            ("es", "TAREAS ACOTADAS", "ÉPICAS"),
+        })
+        {
+            string dirC = FreshProject(sandbox, $"dash-classic-{lang}");
+            RunCli(dirC, "init", "--projet", "demo", "--lang", lang);
+            string[] linesC = Capture(dirC, "status").Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+            Check(linesC.All(l => l.Length == 64), $"classic ({lang}) : toutes les lignes à 64 caractères");
+            Check(linesC.Any(l => l.Contains(expectedClassic, StringComparison.Ordinal)),
+                  $"classic ({lang}) : contient « {expectedClassic} »");
+
+            string dirA = FreshProject(sandbox, $"dash-agile-{lang}");
+            RunCli(dirA, "init", "--projet", "demo", "--lang", lang, "--mode", "agile");
+            string[] linesA = Capture(dirA, "status").Replace("\r\n", "\n").TrimEnd('\n').Split('\n');
+            Check(linesA.All(l => l.Length == 64), $"agile ({lang}) : toutes les lignes à 64 caractères");
+            Check(linesA.Any(l => l.Contains(expectedAgile, StringComparison.Ordinal)),
+                  $"agile ({lang}) : contient « {expectedAgile} »");
+        }
     }
 
     /// <summary>Lance un exécutable externe et capture stdout+stderr (l'exemple est un script bash).</summary>

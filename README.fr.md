@@ -42,7 +42,8 @@ dashboard et vérifie que sa propre sortie documentée est toujours la vraie :
 
 ```bash
 bash examples/hello-sdd/demo.sh        # défaut : en
-bash examples/hello-sdd/demo.sh fr     # même boucle, artefacts en français
+bash examples/hello-sdd/demo.sh fr     # même boucle, artefacts & dashboard FR
+bash examples/hello-sdd/demo.sh es     # même boucle, artefacts & dashboard ES
 ```
 
 ## Installation
@@ -68,7 +69,7 @@ Nécessite le SDK .NET 10 (TFM `net10.0`). Zéro dépendance NuGet, aucune tél�
 
 ```bash
 dotnet build tests/Sdd.Tests
-dotnet run --project tests/Sdd.Tests   # 280 assertions, exit ≠ 0 si échec
+dotnet run --project tests/Sdd.Tests   # 361 assertions, exit ≠ 0 si échec
 ```
 
 Zéro dépendance NuGet : BCL seul + runner d'assertions intégré (pas de xunit à dessein — justification dans l'historique des commits).

@@ -144,28 +144,59 @@ public static class Status
 
         int pct = ComputeProgress(agentState, vol, phaseId);
 
+        string ui = Locale.DisplayLang(meta.Lang);
+
         // alertes
         var alerts = new List<string>();
         int lintErrors = CountLintErrors(root);
         if (lintErrors > 0)
         {
-            alerts.Add($"lint : {lintErrors} erreur(s) — voir `sdd lint`");
+            alerts.Add(ui switch
+            {
+                "en" => $"lint: {lintErrors} error(s) — run `sdd lint`",
+                "es" => $"lint: {lintErrors} error(es) — ver `sdd lint`",
+                _ => $"lint : {lintErrors} erreur(s) — voir `sdd lint`",
+            });
         }
 
         if (decOuvAnciennes > 0)
         {
-            alerts.Add($"décision(s) ouverte(s) ancienne(s) : {decOuvAnciennes} — ratifier ou dater");
+            alerts.Add(ui switch
+            {
+                "en" => $"stale open decision(s): {decOuvAnciennes} — ratify or date",
+                "es" => $"decisión(es) abierta(s) antigua(s): {decOuvAnciennes}",
+                _ => $"décision(s) ouverte(s) ancienne(s) : {decOuvAnciennes} — ratifier ou dater",
+            });
         }
 
-        // rendu
+        // rendu (FR strictement byte-identique Annexe A ; EN/ES alignés sur 64 colonnes)
+        int labelW = ui == "fr" ? 9 : 10;
         var o = writer;
         o.WriteLine('┌' + new string('─', Inner) + '┐');
-        o.WriteLine(Row(HeaderRow(project, doctrine)));
+        o.WriteLine(Row(HeaderRow(project, doctrine, ui)));
         o.WriteLine('├' + new string('─', Inner) + '┤');
-        o.WriteLine(Row(CountRow("SPECS", specs.Count, $"Brouillon {brouillon} · Approuvée {approuvees} · En phase {enPhase}")));
-        o.WriteLine(Row(CountRow("DÉCISIONS", decTotal, $"ratifiée {decRat} · différée {decDiff} · ouverte {decOuv}")));
-        o.WriteLine(Row(CountRow("BACKLOG", backTotal, $"ouvert {backOuvert} · clos {backClos}")));
-        o.WriteLine(Row(CountRow("TÂCHES BORNÉES", taskTotal, $"vertes {taskVertes} · rouges {taskRouges}")));
+        if (ui == "en")
+        {
+            o.WriteLine(Row(CountRow("SPECS", specs.Count, $"Draft {brouillon} · Approved {approuvees} · In flight {enPhase}")));
+            o.WriteLine(Row(CountRow("DECISIONS", decTotal, $"ratified {decRat} · deferred {decDiff} · open {decOuv}")));
+            o.WriteLine(Row(CountRow("BACKLOG", backTotal, $"open {backOuvert} · closed {backClos}")));
+            o.WriteLine(Row(CountRow("BOUNDED TASKS", taskTotal, $"green {taskVertes} · red {taskRouges}")));
+        }
+        else if (ui == "es")
+        {
+            o.WriteLine(Row(CountRow("SPECS", specs.Count, $"Borrador {brouillon} · Aprobada {approuvees} · En fase {enPhase}")));
+            o.WriteLine(Row(CountRow("DECISIONES", decTotal, $"ratificada {decRat} · diferida {decDiff} · abierta {decOuv}")));
+            o.WriteLine(Row(CountRow("BACKLOG", backTotal, $"abierto {backOuvert} · cerrado {backClos}")));
+            o.WriteLine(Row(CountRow("TAREAS ACOTADAS", taskTotal, $"verdes {taskVertes} · rojas {taskRouges}")));
+        }
+        else
+        {
+            o.WriteLine(Row(CountRow("SPECS", specs.Count, $"Brouillon {brouillon} · Approuvée {approuvees} · En phase {enPhase}")));
+            o.WriteLine(Row(CountRow("DÉCISIONS", decTotal, $"ratifiée {decRat} · différée {decDiff} · ouverte {decOuv}")));
+            o.WriteLine(Row(CountRow("BACKLOG", backTotal, $"ouvert {backOuvert} · clos {backClos}")));
+            o.WriteLine(Row(CountRow("TÂCHES BORNÉES", taskTotal, $"vertes {taskVertes} · rouges {taskRouges}")));
+        }
+
         o.WriteLine('├' + new string('─', Inner) + '┤');
         string enVolContent;
         if (enVolName.Length == 0)
@@ -181,14 +212,18 @@ public static class Status
             enVolContent = phasePart.Length > 0 ? $"{enVolName} · {phasePart}" : enVolName;
         }
 
-        o.WriteLine(Row(EnVolRow(enVolContent, enVolName.Length > 0 ? pct : -1)));
-        o.WriteLine(Row(LabelRow("JALON", jalon)));
+        string enVolLbl = ui switch { "en" => "IN FLIGHT", "es" => "EN VUELO", _ => "EN VOL" };
+        string jalonLbl = ui switch { "en" => "MILESTONE", "es" => "HITO", _ => "JALON" };
+        string alertLbl = ui switch { "en" => "ALERTS", "es" => "ALERTAS", _ => "ALERTES" };
+
+        o.WriteLine(Row(EnVolRow(enVolLbl, labelW, enVolContent, enVolName.Length > 0 ? pct : -1)));
+        o.WriteLine(Row(LabelRow(jalonLbl, labelW, jalon)));
         if (alerts.Count > 0)
         {
             o.WriteLine('├' + new string('─', Inner) + '┤');
             foreach (string a in alerts)
             {
-                o.WriteLine(Row(LabelRow("ALERTES", a)));
+                o.WriteLine(Row(LabelRow(alertLbl, labelW, a)));
             }
         }
 
@@ -208,10 +243,10 @@ public static class Status
         return '│' + inner.PadRight(Inner) + '│';
     }
 
-    private static string HeaderRow(string project, string doctrine)
+    private static string HeaderRow(string project, string doctrine, string ui)
     {
         string label = "  SDD-Kit · " + project;
-        string doctrineText = $"doctrine v{doctrine} (pin)";
+        string doctrineText = ui == "es" ? $"doctrina v{doctrine} (pin)" : $"doctrine v{doctrine} (pin)";
         int col = Math.Max(DoctrineCol, label.Length + 1);
         return label + new string(' ', col - label.Length) + doctrineText;
     }
@@ -219,12 +254,12 @@ public static class Status
     private static string CountRow(string label, int num, string details) =>
         $"  {label,-16}{num,2}   {details}";
 
-    private static string LabelRow(string label, string content) =>
-        "  " + label.PadRight(9) + content;
+    private static string LabelRow(string label, int width, string content) =>
+        "  " + label.PadRight(width) + content;
 
-    private static string EnVolRow(string content, int pct)
+    private static string EnVolRow(string label, int width, string content, int pct)
     {
-        string prefix = "  " + "EN VOL".PadRight(9);
+        string prefix = "  " + label.PadRight(width);
         if (pct < 0)
         {
             return prefix + content; // pas de spec en vol : « — » sans progression

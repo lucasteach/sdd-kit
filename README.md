@@ -42,7 +42,8 @@ dashboard, and checks that its own documented output is still the real one:
 
 ```bash
 bash examples/hello-sdd/demo.sh        # default: en
-bash examples/hello-sdd/demo.sh fr     # same loop, French artifacts
+bash examples/hello-sdd/demo.sh fr     # same loop, French artifacts & dashboard
+bash examples/hello-sdd/demo.sh es     # same loop, Spanish artifacts & dashboard
 ```
 
 ## Install
@@ -72,7 +73,7 @@ Requires .NET SDK 10 (TFM `net10.0`). Zero NuGet dependencies, no telemetry.
 
 ```bash
 dotnet build tests/Sdd.Tests
-dotnet run --project tests/Sdd.Tests   # 280 assertions, exit ≠ 0 on failure
+dotnet run --project tests/Sdd.Tests   # 361 assertions, exit ≠ 0 on failure
 ```
 
 Zero NuGet dependencies: BCL only + an integrated assertion runner (no xunit on purpose — justification in commit history).

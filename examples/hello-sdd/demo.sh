@@ -4,6 +4,7 @@
 # Requires .NET SDK 10. Runnable from anywhere.
 #   ./demo.sh        -> English artifacts (default)
 #   ./demo.sh fr     -> French artifacts
+#   ./demo.sh es     -> Spanish artifacts
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,8 +12,8 @@ REPO="$(cd "$HERE/../.." && pwd)"
 
 LANG_CODE="${1:-en}"
 case "$LANG_CODE" in
-  fr|en) ;;
-  *) echo "usage: $0 [fr|en]   (défaut : en)" >&2; exit 2 ;;
+  fr|en|es) ;;
+  *) echo "usage: $0 [fr|en|es]   (défaut : en)" >&2; exit 2 ;;
 esac
 
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
@@ -42,6 +43,11 @@ if [ "$LANG_CODE" = "fr" ]; then
   edit_in_place 's/| Phase active | — |/| Phase active | P1 |/' docs/AGENT_STATE.md
   edit_in_place 's/| Spec de référence | — |/| Spec de référence | SPEC-HELLO |/' docs/AGENT_STATE.md
   EXPECTED="$HERE/dashboard.fr.txt"
+elif [ "$LANG_CODE" = "es" ]; then
+  edit_in_place 's/\*\*Estado\*\*: Borrador/**Estado**: En fase/' docs/specs/SPEC-HELLO.md
+  edit_in_place 's/| Fase activa | — |/| Fase activa | P1 |/' docs/AGENT_STATE.md
+  edit_in_place 's/| Spec de referencia | — |/| Spec de referencia | SPEC-HELLO |/' docs/AGENT_STATE.md
+  EXPECTED="$HERE/dashboard.es.txt"
 else
   edit_in_place 's/\*\*Status\*\*: Draft/**Status**: In flight/' docs/specs/SPEC-HELLO.md
   edit_in_place 's/| Active phase | — |/| Active phase | P1 |/' docs/AGENT_STATE.md

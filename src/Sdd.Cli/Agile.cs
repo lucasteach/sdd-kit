@@ -840,31 +840,56 @@ public static class Agile
         // Règle #9 (honnêteté) : 0 tâches = 0 %, jamais 100 %
         int pct = taskTotal == 0 ? 0 : (int)Math.Round(100.0 * taskDone / taskTotal);
 
+        string ui = Locale.DisplayLang(meta.Lang);
         var alerts = new List<string>();
         var lintBuf = new StringWriter();
         int lintExit = LintRun(root, meta, lintBuf, ci: false);
         if (lintExit != 0)
         {
             int errCount = lintBuf.ToString().Split('\n').Count(l => l.StartsWith("✖", StringComparison.Ordinal));
-            alerts.Add($"lint : {errCount} erreur(s) — voir `sdd lint`");
+            alerts.Add(ui switch
+            {
+                "en" => $"lint: {errCount} error(s) — run `sdd lint`",
+                "es" => $"lint: {errCount} error(es) — ver `sdd lint`",
+                _ => $"lint : {errCount} erreur(s) — voir `sdd lint`",
+            });
         }
 
         writer.WriteLine('┌' + new string('─', Inner) + '┐');
         writer.WriteLine(Row(HeaderRow(project, doctrine)));
         writer.WriteLine('├' + new string('─', Inner) + '┤');
-        writer.WriteLine(Row(CountRow("ÉPIQUES", epicsTotal, $"Actives {epicsActive} · Idées {epicsIdea} · Closes {epicsClosed}")));
-        writer.WriteLine(Row(CountRow("CAS D'USAGE", ucTotal, $"répartis sur {epicsTotal} épique(s)")));
-        writer.WriteLine(Row(CountRow("BACKLOG", backTotal, $"ouvert {backOpen} · clos {backClosed}")));
-        writer.WriteLine(Row(CountRow("TÂCHES SPRINT", taskTotal, $"faites {taskDone} · ouvertes {taskOpen}")));
+        if (ui == "en")
+        {
+            writer.WriteLine(Row(CountRow("EPICS", epicsTotal, $"Active {epicsActive} · Ideas {epicsIdea} · Closed {epicsClosed}")));
+            writer.WriteLine(Row(CountRow("USE CASES", ucTotal, $"across {epicsTotal} epic(s)")));
+            writer.WriteLine(Row(CountRow("BACKLOG", backTotal, $"open {backOpen} · closed {backClosed}")));
+            writer.WriteLine(Row(CountRow("SPRINT TASKS", taskTotal, $"done {taskDone} · open {taskOpen}")));
+        }
+        else if (ui == "es")
+        {
+            writer.WriteLine(Row(CountRow("ÉPICAS", epicsTotal, $"Activas {epicsActive} · Ideas {epicsIdea} · Cerradas {epicsClosed}")));
+            writer.WriteLine(Row(CountRow("CASOS DE USO", ucTotal, $"en {epicsTotal} épica(s)")));
+            writer.WriteLine(Row(CountRow("BACKLOG", backTotal, $"abierto {backOpen} · cerrado {backClosed}")));
+            writer.WriteLine(Row(CountRow("TAREAS SPRINT", taskTotal, $"hechas {taskDone} · abiertas {taskOpen}")));
+        }
+        else
+        {
+            writer.WriteLine(Row(CountRow("ÉPIQUES", epicsTotal, $"Actives {epicsActive} · Idées {epicsIdea} · Closes {epicsClosed}")));
+            writer.WriteLine(Row(CountRow("CAS D'USAGE", ucTotal, $"répartis sur {epicsTotal} épique(s)")));
+            writer.WriteLine(Row(CountRow("BACKLOG", backTotal, $"ouvert {backOpen} · clos {backClosed}")));
+            writer.WriteLine(Row(CountRow("TÂCHES SPRINT", taskTotal, $"faites {taskDone} · ouvertes {taskOpen}")));
+        }
+
         writer.WriteLine('├' + new string('─', Inner) + '┤');
         string sprintLabel = sprint.IsActive ? $"{sprint.Id} · {sprint.Goal}" : "—";
         writer.WriteLine(Row(SprintRow(sprintLabel, sprint.IsActive ? pct : -1)));
         if (alerts.Count > 0)
         {
+            string alertLbl = ui switch { "en" => "ALERTS", "es" => "ALERTAS", _ => "ALERTES" };
             writer.WriteLine('├' + new string('─', Inner) + '┤');
             foreach (string a in alerts)
             {
-                writer.WriteLine(Row(LabelRow("ALERTES", a)));
+                writer.WriteLine(Row(LabelRow(alertLbl, a)));
             }
         }
 
@@ -922,42 +947,70 @@ public static class Agile
             return UsageErr($"tâche ou cas d'usage introuvable : « {targetId} » dans {epicName} / docs/SPRINT.md");
         }
 
+        string ui = Locale.DisplayLang(meta.Lang);
         var o = new StringBuilder();
-        o.AppendLine($"# Brief agent agile — {epicName} · {targetId}");
-        o.AppendLine($"**Agent** : {agent} · **Mode** : agile · **Généré le** : {DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}");
-        o.AppendLine();
-        if (task is not null)
+        string date = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        if (ui == "en")
         {
-            o.AppendLine("## Tâche assignée");
-            o.AppendLine($"- **{task.Id}** [{task.Ref}] {task.Title}");
-            o.AppendLine($"- **Vérification obligatoire** : `{task.Verify}`");
+            o.AppendLine($"# Agile agent brief — {epicName} · {targetId}");
+            o.AppendLine($"**Agent**: {agent} · **Mode**: agile · **Generated**: {date}");
             o.AppendLine();
+            if (task is not null)
+            {
+                o.AppendLine("## Assigned task");
+                o.AppendLine($"- **{task.Id}** [{task.Ref}] {task.Title}");
+                o.AppendLine($"- **Mandatory verification**: `{task.Verify}`");
+                o.AppendLine();
+            }
+
+            if (goalBlock.Length > 0) { o.AppendLine("## Epic goal"); o.AppendLine(goalBlock); o.AppendLine(); }
+            if (outOfScope.Length > 0) { o.AppendLine("## Out of scope (do not touch)"); o.AppendLine(outOfScope); o.AppendLine(); }
+            if (ucBlock.Length > 0) { o.AppendLine("## Target use case"); o.AppendLine(ucBlock); o.AppendLine(); }
+            o.AppendLine("## Delivery contract");
+            o.AppendLine("- Run the `verify` command and report real output (rule #12).");
+            o.AppendLine("- One atomic commit, clean tree; record any deferred idea in `docs/BACKLOG.md` (rule #6).");
+        }
+        else if (ui == "es")
+        {
+            o.AppendLine($"# Brief de agente ágil — {epicName} · {targetId}");
+            o.AppendLine($"**Agente**: {agent} · **Modo**: agile · **Generado**: {date}");
+            o.AppendLine();
+            if (task is not null)
+            {
+                o.AppendLine("## Tarea asignada");
+                o.AppendLine($"- **{task.Id}** [{task.Ref}] {task.Title}");
+                o.AppendLine($"- **Verificación obligatoria**: `{task.Verify}`");
+                o.AppendLine();
+            }
+
+            if (goalBlock.Length > 0) { o.AppendLine("## Objetivo de la épica"); o.AppendLine(goalBlock); o.AppendLine(); }
+            if (outOfScope.Length > 0) { o.AppendLine("## Fuera de alcance (no tocar)"); o.AppendLine(outOfScope); o.AppendLine(); }
+            if (ucBlock.Length > 0) { o.AppendLine("## Caso de uso objetivo"); o.AppendLine(ucBlock); o.AppendLine(); }
+            o.AppendLine("## Contrato de entrega");
+            o.AppendLine("- Ejecutar el comando `verify` y reportar la salida real (regla #12).");
+            o.AppendLine("- Un commit atómico, árbol limpio; registrar toda idea diferida en `docs/BACKLOG.md` (regla #6).");
+        }
+        else
+        {
+            o.AppendLine($"# Brief agent agile — {epicName} · {targetId}");
+            o.AppendLine($"**Agent** : {agent} · **Mode** : agile · **Généré le** : {date}");
+            o.AppendLine();
+            if (task is not null)
+            {
+                o.AppendLine("## Tâche assignée");
+                o.AppendLine($"- **{task.Id}** [{task.Ref}] {task.Title}");
+                o.AppendLine($"- **Vérification obligatoire** : `{task.Verify}`");
+                o.AppendLine();
+            }
+
+            if (goalBlock.Length > 0) { o.AppendLine("## Objectif de l'épique"); o.AppendLine(goalBlock); o.AppendLine(); }
+            if (outOfScope.Length > 0) { o.AppendLine("## Hors périmètre (ne pas toucher)"); o.AppendLine(outOfScope); o.AppendLine(); }
+            if (ucBlock.Length > 0) { o.AppendLine("## Cas d'usage cible"); o.AppendLine(ucBlock); o.AppendLine(); }
+            o.AppendLine("## Contrat de livraison");
+            o.AppendLine("- Exécuter la commande `verify` et rapporter la sortie réelle (règle #12).");
+            o.AppendLine("- Un seul commit atomique, arbre propre ; enregistrer toute idée différée dans `docs/BACKLOG.md` (règle #6).");
         }
 
-        if (goalBlock.Length > 0)
-        {
-            o.AppendLine("## Objectif de l'épique");
-            o.AppendLine(goalBlock);
-            o.AppendLine();
-        }
-
-        if (outOfScope.Length > 0)
-        {
-            o.AppendLine("## Hors périmètre (ne pas toucher)");
-            o.AppendLine(outOfScope);
-            o.AppendLine();
-        }
-
-        if (ucBlock.Length > 0)
-        {
-            o.AppendLine("## Cas d'usage cible");
-            o.AppendLine(ucBlock);
-            o.AppendLine();
-        }
-
-        o.AppendLine("## Contrat de livraison");
-        o.AppendLine("- Exécuter la commande `verify` et rapporter la sortie réelle (règle #12).");
-        o.AppendLine("- Un seul commit atomique, arbre propre ; enregistrer toute idée différée dans `docs/BACKLOG.md` (règle #6).");
         writer.Write(o.ToString());
         return 0;
     }
