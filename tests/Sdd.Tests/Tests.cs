@@ -73,6 +73,10 @@ public static class Tests
             Test_Agile_Backlog_Sprint_Tasks(sandbox);
             Test_Agile_Lint_Status_Brief(sandbox);
             Test_Dashboard_Trilingue(sandbox);
+            Test_Task_ExecutableVerify(sandbox);
+            Test_Next_BacklogFlow_Json(sandbox);
+            Test_Harness_And_Ergonomics(sandbox);
+            Test_Mcp_Server_JsonRpc(sandbox);
         }
         finally
         {
@@ -777,7 +781,7 @@ public static class Tests
         string v2 = Capture(Directory.GetCurrentDirectory(), "-v");
         Check(v1.Contains($"sdd {attendue}", StringComparison.Ordinal), $"--version → sdd {attendue}");
         Check(v2.Contains($"sdd {attendue}", StringComparison.Ordinal), "-v idem (aucune littérale dupliquée)");
-        Check(attendue == "1.2.0", "l'assembly est bien 1.2.0 (garde anti-dérive du csproj)");
+        Check(attendue == "1.3.0", "l'assembly est bien 1.3.0 (garde anti-dérive du csproj)");
         Check(v1.Contains("doctrine v1.1", StringComparison.Ordinal), "pin doctrine affiché");
     }
 
@@ -1422,18 +1426,18 @@ public static class Tests
         Check(RunCli(dir, "sprint", "start", "Otro sprint").exit != 0, "double sprint start refusé");
 
         // 4) Task add : UC valide, chore valide, UC inconnu refusé, sans --verify refusé
-        Check(RunCli(dir, "task", "add", "UC-AUTH01", "Endpoint POST /login", "--verify", "dotnet test --filter Login").exit == 0,
+        Check(RunCli(dir, "task", "add", "UC-AUTH01", "Endpoint POST /login", "--verify", "echo login-ok").exit == 0,
               "task add T-01 liée à UC-AUTH01 exit 0");
-        Check(RunCli(dir, "task", "add", "chore", "Limitar intentos", "--verify", "dotnet test --filter Rate").exit == 0,
+        Check(RunCli(dir, "task", "add", "chore", "Limitar intentos", "--verify", "echo rate-ok").exit == 0,
               "task add T-02 tag chore exit 0");
         Check(RunCli(dir, "task", "add", "UC-INEXISTANT99", "Fantôme", "--verify", "echo ok").exit != 0,
               "task add sur UC inexistant → refus");
         Check(RunCli(dir, "task", "add", "bug", "Sans verify").exit != 0, "task add sans --verify → refus");
 
-        // 5) Close refusé tant qu'il reste des tâches ouvertes
-        Check(RunCli(dir, "task", "done", "T-01").exit == 0, "task done T-01 exit 0");
+        // 5) Close refusé tant qu'il reste des tâches ouvertes (task done exécute vraiment verify:)
+        Check(RunCli(dir, "task", "done", "T-01").exit == 0, "task done T-01 exit 0 (verify réel passé)");
         Check(RunCli(dir, "sprint", "close").exit != 0, "sprint close refusé avec tâche T-02 ouverte (honnêteté)");
-        Check(RunCli(dir, "task", "done", "T-02").exit == 0, "task done T-02 exit 0");
+        Check(RunCli(dir, "task", "done", "T-02").exit == 0, "task done T-02 exit 0 (verify réel passé)");
         Check(RunCli(dir, "sprint", "close").exit == 0, "sprint close exit 0 une fois toutes tâches terminées");
 
         string archive = Read(Path.Combine(dir, "docs", "SPRINTS-ARCHIVE.md"));
@@ -1470,16 +1474,16 @@ public static class Tests
               "status agile EN affiche EPICS/USE CASES et 0 % sur sprint sans tâches");
 
         // Ajout 2 tâches, 1 terminée → 50 % + agent-brief ciblé
-        RunCli(dir, "task", "add", "UC-CHECKOUT01", "Compute totals", "--verify", "dotnet test --filter Totals");
-        RunCli(dir, "task", "add", "tech", "Add metrics", "--verify", "dotnet test --filter Metrics");
+        RunCli(dir, "task", "add", "UC-CHECKOUT01", "Compute totals", "--verify", "echo totals-ok");
+        RunCli(dir, "task", "add", "tech", "Add metrics", "--verify", "echo metrics-ok");
         RunCli(dir, "task", "done", "T-01");
         string statusHalf = Capture(dir, "status");
         Check(statusHalf.Contains("50 %", StringComparison.Ordinal), "status agile affiche 50 % (1/2 tâches)");
 
-        var (exitBrief, briefOut) = RunCli(dir, "agent-brief", "EPIC-CHECKOUT", "T-01", "--pour", "dev-agent");
+        var (exitBrief, briefOut) = RunCli(dir, "agent-brief", "EPIC-CHECKOUT", "T-01", "--for", "dev-agent");
         Check(exitBrief == 0, "agent-brief agile exit 0");
         Check(briefOut.Contains("T-01", StringComparison.Ordinal)
-              && briefOut.Contains("dotnet test --filter Totals", StringComparison.Ordinal)
+              && briefOut.Contains("echo totals-ok", StringComparison.Ordinal)
               && briefOut.Contains("UC-CHECKOUT01", StringComparison.Ordinal),
               "agent-brief agile inclut tâche T-01, commande verify et UC-CHECKOUT01");
 
@@ -1538,6 +1542,157 @@ public static class Tests
             Check(linesA.Any(l => l.Contains(expectedAgile, StringComparison.Ordinal)),
                   $"agile ({lang}) : contient « {expectedAgile} »");
         }
+    }
+
+    private static void Test_Task_ExecutableVerify(string sandbox)
+    {
+        Console.WriteLine("T52 — vérification exécutable réelle : task verify + task done bloqué sur échec");
+        string dir = FreshProject(sandbox, "exec-verify");
+        RunCli(dir, "init", "--name", "verify-app", "--lang", "es", "--mode", "agile");
+        RunCli(dir, "new", "CORE");
+        RunCli(dir, "sprint", "start", "Verificar ejecución real");
+
+        RunCli(dir, "task", "add", "UC-CORE01", "Tarea que falla", "--verify", "exit 1");
+        RunCli(dir, "task", "add", "UC-CORE01", "Tarea que pasa", "--verify", "echo verified-ok");
+
+        Check(RunCli(dir, "task", "verify", "T-01").exit != 0, "task verify T-01 échoue (exit ≠ 0)");
+        var (failExit, failOut) = RunCli(dir, "task", "done", "T-01");
+        Check(failExit != 0 && failOut.Contains("reste OUVERTE", StringComparison.Ordinal),
+              "task done T-01 BLOQUÉ quand verify échoue");
+        Check(Read(Path.Combine(dir, "docs", "SPRINT.md")).Contains("- [ ] **T-01**", StringComparison.Ordinal),
+              "T-01 reste bien [ ] dans docs/SPRINT.md");
+
+        Check(RunCli(dir, "task", "verify", "T-02").exit == 0, "task verify T-02 réussit (exit 0)");
+        var (okExit, _) = RunCli(dir, "task", "done", "T-02");
+        Check(okExit == 0, "task done T-02 réussit après verify OK");
+        string sprintDoc = Read(Path.Combine(dir, "docs", "SPRINT.md"));
+        Check(sprintDoc.Contains("- [x] **T-02**", StringComparison.Ordinal)
+              && sprintDoc.Contains("<!-- verified:", StringComparison.Ordinal),
+              "T-02 marquée [x] avec preuve datée <!-- verified: ... -->");
+        Check(RunLint(dir).exit == 0, "lint agile reste vert après marqueur <!-- verified -->");
+
+        Check(RunCli(dir, "task", "done", "T-01", "--no-verify").exit == 0,
+              "task done --no-verify autorise le contournement explicite");
+    }
+
+    private static void Test_Next_BacklogFlow_Json(string sandbox)
+    {
+        Console.WriteLine("T53 — sdd next, backlog list/done/promote et sorties --json (agile & classic)");
+        string dir = FreshProject(sandbox, "next-json");
+        RunCli(dir, "init", "-n", "flow-json", "--lang", "es", "--mode", "agile");
+        RunCli(dir, "new", "AUTH");
+        RunCli(dir, "backlog", "add", "Primera idea", "--prio", "P1");
+        RunCli(dir, "backlog", "add", "Reportes mensuales", "--prio", "P2");
+
+        var (blExit, blJson) = RunCli(dir, "backlog", "list", "--open", "--json");
+        Check(blExit == 0 && blJson.Contains("\"count\":2", StringComparison.Ordinal) && blJson.Contains("BKL-001", StringComparison.Ordinal),
+              "backlog list --open --json retourne les 2 entrées");
+        Check(RunCli(dir, "backlog", "done", "BKL-001").exit == 0, "backlog done BKL-001 exit 0");
+        Check(RunCli(dir, "backlog", "promote", "BKL-002", "--epic", "REPORTES").exit == 0, "backlog promote BKL-002 → EPIC-REPORTES");
+        Check(File.Exists(Path.Combine(dir, "docs", "epics", "EPIC-REPORTES.md"))
+              && Read(Path.Combine(dir, "docs", "epics", "EPIC-REPORTES.md")).Contains("Reportes mensuales", StringComparison.Ordinal),
+              "EPIC-REPORTES.md créée avec l'objectif issu de BKL-002");
+
+        RunCli(dir, "sprint", "start", "Sprint JSON");
+        RunCli(dir, "task", "add", "UC-AUTH01", "Implementar login", "--verify", "echo ok");
+
+        var (nextExit, nextJson) = RunCli(dir, "next", "--json");
+        Check(nextExit == 0 && nextJson.Contains("\"hasNext\":true", StringComparison.Ordinal)
+              && nextJson.Contains("\"id\":\"T-01\"", StringComparison.Ordinal)
+              && nextJson.Contains("\"epic\":\"EPIC-AUTH\"", StringComparison.Ordinal),
+              "sdd next --json retourne T-01, UC-AUTH01 et EPIC-AUTH");
+
+        var (stExit, stJson) = RunCli(dir, "status", "--json");
+        Check(stExit == 0 && stJson.Contains("\"mode\":\"agile\"", StringComparison.Ordinal)
+              && stJson.Contains("\"tasksOpen\":1", StringComparison.Ordinal),
+              "sdd status --json valide en mode agile");
+
+        var (lnExit, lnJson) = RunCli(dir, "lint", "--json");
+        Check(lnExit == 0 && lnJson.Contains("\"errors\":0", StringComparison.Ordinal),
+              "sdd lint --json valide en mode agile");
+
+        // Mode classic --json également
+        string dirC = FreshProject(sandbox, "classic-json");
+        RunCli(dirC, "init", "--name", "classic-j", "--lang", "en");
+        Check(RunCli(dirC, "status", "--json").stdout.Contains("\"mode\":\"classic\"", StringComparison.Ordinal),
+              "sdd status --json valide en mode classic");
+        Check(RunCli(dirC, "lint", "--json").stdout.Contains("\"mode\":\"classic\"", StringComparison.Ordinal),
+              "sdd lint --json valide en mode classic");
+    }
+
+    private static void Test_Harness_And_Ergonomics(string sandbox)
+    {
+        Console.WriteLine("T54 — sdd harness (agents/claude/cursor/copilot/all), -y et alias multilingues");
+        string dir = FreshProject(sandbox, "mi-repo-auto");
+        var (initExit, _) = RunCli(dir, "init", "-y", "--lang", "es", "--mode", "agile", "--harness", "all");
+        Check(initExit == 0, "init -y --harness all exit 0");
+        Check(Read(Path.Combine(dir, "sdd.toml")).Contains("nom = \"mi-repo-auto\"", StringComparison.Ordinal),
+              "-y déduit le nom du projet depuis le répertoire courant");
+        Check(File.Exists(Path.Combine(dir, "AGENTS.md"))
+              && File.Exists(Path.Combine(dir, "CLAUDE.md"))
+              && File.Exists(Path.Combine(dir, ".cursor", "rules", "sdd.mdc"))
+              && File.Exists(Path.Combine(dir, ".github", "copilot-instructions.md")),
+              "--harness all génère les 4 fichiers d'intégration IA");
+        Check(Read(Path.Combine(dir, "AGENTS.md")).Contains("sdd task done", StringComparison.Ordinal)
+              && Read(Path.Combine(dir, "AGENTS.md")).Contains("sdd mcp", StringComparison.Ordinal),
+              "AGENTS.md généré en espagnol cite sdd task done et sdd mcp");
+
+        // Ne jamais écraser sans --force
+        File.WriteAllText(Path.Combine(dir, "AGENTS.md"), "# Custom");
+        RunCli(dir, "harness", "agents");
+        Check(Read(Path.Combine(dir, "AGENTS.md")) == "# Custom", "sdd harness n'écrase pas sans --force");
+        RunCli(dir, "harness", "agents", "--force");
+        Check(Read(Path.Combine(dir, "AGENTS.md")).Contains("SDD-Kit", StringComparison.Ordinal),
+              "sdd harness --force régénère le fichier");
+
+        // Help localisé selon sdd.toml (ES)
+        string helpEs = Capture(dir, "help");
+        Check(helpEs.Contains("Uso:", StringComparison.Ordinal) && helpEs.Contains("sdd mcp", StringComparison.Ordinal),
+              "sdd help suit la locale du projet (ES)");
+    }
+
+    private static void Test_Mcp_Server_JsonRpc(string sandbox)
+    {
+        Console.WriteLine("T55 — serveur MCP stdio intégré (JSON-RPC 2.0 : initialize, tools/list, tools/call)");
+        string dir = FreshProject(sandbox, "mcp-srv");
+        RunCli(dir, "init", "-n", "mcp-app", "--lang", "en", "--mode", "agile");
+        RunCli(dir, "new", "API");
+        RunCli(dir, "sprint", "start", "Ship API");
+        RunCli(dir, "task", "add", "UC-API01", "Health endpoint", "--verify", "echo health-ok");
+        RunCli(dir, "task", "add", "bug", "Failing task", "--verify", "exit 1");
+
+        string requests = string.Join("\n", new[]
+        {
+            """{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}""",
+            """{"jsonrpc":"2.0","method":"notifications/initialized"}""",
+            """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""",
+            """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"sdd_next","arguments":{}}}""",
+            """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"sdd_backlog_add","arguments":{"description":"Add OpenAPI","prio":"P1"}}}""",
+            """{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"sdd_task_done","arguments":{"task_id":"T-02"}}}""",
+            """{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"sdd_task_done","arguments":{"task_id":"T-01"}}}""",
+        });
+
+        var output = new StringWriter();
+        int exit = McpServer.Run(dir, new StringReader(requests), output);
+        string[] lines = output.ToString().Replace("\r\n", "\n").Trim().Split('\n');
+
+        Check(exit == 0, "McpServer.Run exit 0");
+        Check(lines.Length == 6, $"6 réponses pour 6 requêtes (notification ignorée) — reçu {lines.Length}");
+        Check(lines[0].Contains("\"protocolVersion\":\"2024-11-05\"", StringComparison.Ordinal)
+              && lines[0].Contains("\"name\":\"sdd-kit\"", StringComparison.Ordinal),
+              "initialize retourne protocolVersion et serverInfo sdd-kit");
+        Check(lines[1].Contains("\"sdd_status\"", StringComparison.Ordinal)
+              && lines[1].Contains("\"sdd_task_done\"", StringComparison.Ordinal),
+              "tools/list expose les 6 outils SDD");
+        Check(lines[2].Contains("T-01", StringComparison.Ordinal) && lines[2].Contains("\"isError\":false", StringComparison.Ordinal),
+              "sdd_next retourne T-01");
+        Check(lines[3].Contains("BKL-001", StringComparison.Ordinal) && lines[3].Contains("\"isError\":false", StringComparison.Ordinal),
+              "sdd_backlog_add ajoute BKL-001");
+        Check(lines[4].Contains("\"isError\":true", StringComparison.Ordinal),
+              "sdd_task_done T-02 retourne isError:true car verify échoue");
+        Check(lines[5].Contains("\"isError\":false", StringComparison.Ordinal)
+              && Read(Path.Combine(dir, "docs", "SPRINT.md")).Contains("- [x] **T-01**", StringComparison.Ordinal),
+              "sdd_task_done T-01 passe verify et marque T-01 [x]");
     }
 
     /// <summary>Lance un exécutable externe et capture stdout+stderr (l'exemple est un script bash).</summary>

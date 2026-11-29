@@ -15,13 +15,13 @@ public static class Status
     private const int DoctrineCol = 39;
     private const int ProgEndCol = 58; // exclusif (le « % » finit en col 57)
 
-    public static int Run(string root, TextWriter? writer = null)
+    public static int Run(string root, TextWriter? writer = null, bool json = false)
     {
         writer ??= Console.Out;
         TomlLite.ProjectMeta meta = TomlLite.Load(root);
         if (meta.IsAgile)
         {
-            return Agile.StatusRun(root, meta, writer);
+            return Agile.StatusRun(root, meta, writer, json);
         }
 
         string project = meta.Nom.Length > 0 ? meta.Nom : "(sans sdd.toml)";
@@ -167,6 +167,51 @@ public static class Status
                 "es" => $"decisión(es) abierta(s) antigua(s): {decOuvAnciennes}",
                 _ => $"décision(s) ouverte(s) ancienne(s) : {decOuvAnciennes} — ratifier ou dater",
             });
+        }
+
+        if (json)
+        {
+            writer.WriteLine(Agile.WriteJson(w =>
+            {
+                w.WriteStartObject();
+                w.WriteString("project", project);
+                w.WriteString("mode", "classic");
+                w.WriteString("lang", meta.EffectiveLang);
+                w.WriteString("doctrine", doctrine);
+                w.WritePropertyName("specs");
+                w.WriteStartObject();
+                w.WriteNumber("total", specs.Count);
+                w.WriteNumber("draft", brouillon);
+                w.WriteNumber("approved", approuvees);
+                w.WriteNumber("inFlight", enPhase);
+                w.WriteEndObject();
+                w.WritePropertyName("decisions");
+                w.WriteStartObject();
+                w.WriteNumber("total", decTotal);
+                w.WriteNumber("ratified", decRat);
+                w.WriteNumber("deferred", decDiff);
+                w.WriteNumber("open", decOuv);
+                w.WriteEndObject();
+                w.WritePropertyName("backlog");
+                w.WriteStartObject();
+                w.WriteNumber("total", backTotal);
+                w.WriteNumber("open", backOuvert);
+                w.WriteNumber("closed", backClos);
+                w.WriteEndObject();
+                w.WritePropertyName("boundedTasks");
+                w.WriteStartObject();
+                w.WriteNumber("total", taskTotal);
+                w.WriteNumber("green", taskVertes);
+                w.WriteNumber("red", taskRouges);
+                w.WriteEndObject();
+                w.WriteString("inFlightSpec", enVolName);
+                w.WriteString("activePhase", phaseId);
+                w.WriteNumber("progressPct", enVolName.Length > 0 ? pct : 0);
+                w.WriteString("milestone", jalon);
+                w.WriteNumber("lintErrors", lintErrors);
+                w.WriteEndObject();
+            }));
+            return 0;
         }
 
         // rendu (FR strictement byte-identique Annexe A ; EN/ES alignés sur 64 colonnes)

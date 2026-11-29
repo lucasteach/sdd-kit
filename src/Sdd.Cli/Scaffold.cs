@@ -142,8 +142,11 @@ public static class Scaffold
                     dotnet run --project src/Sdd.Cli -- lint --ci
                   elif command -v sdd >/dev/null 2>&1; then
                     sdd lint --ci   # CLI déjà installée (dotnet tool install -g sdd)
+                  elif ls tools/sdd/sdd.*.nupkg >/dev/null 2>&1; then
+                    dotnet tool install -g sdd --add-source tools/sdd
+                    "$HOME/.dotnet/tools/sdd" lint --ci
                   else
-                    echo '::error title=CI SDD::CLI « sdd » introuvable dans ce runner : vendez src/Sdd.Cli dans le repo ou installez l outil (dotnet tool install -g sdd --add-source <feed>).' >&2
+                    echo '::error title=CI SDD::CLI « sdd » introuvable dans ce runner : vendorez tools/sdd/sdd.*.nupkg ou installez l outil (dotnet tool install -g sdd --add-source <feed>).' >&2
                     exit 2
                   fi
 

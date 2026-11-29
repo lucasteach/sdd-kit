@@ -72,6 +72,9 @@ public static class Program
             "backlog" => Agile.BacklogRun(root, args[1..]),
             "sprint" => Agile.SprintRun(root, args[1..]),
             "task" => Agile.TaskRun(root, args[1..]),
+            "next" => Agile.NextRun(root, args[1..]),
+            "harness" => Harness.Run(root, args[1..]),
+            "mcp" => McpServer.Run(root),
             "--version" or "-v" => PrintVersion(),
             "help" or "--help" or "-h" => PrintUsage(),
             _ => UnknownCommand(args[0]),
@@ -80,25 +83,26 @@ public static class Program
 
     private static int LintCmd(string root, string[] args)
     {
-        var inconnus = args.Where(a => a != "--ci").ToList();
+        var inconnus = args.Where(a => a != "--ci" && a != "--json").ToList();
         if (inconnus.Count > 0)
         {
-            Err($"arguments inconnus : {string.Join(' ', inconnus)} — usage : sdd lint [--ci]");
+            Err($"arguments inconnus : {string.Join(' ', inconnus)} — usage : sdd lint [--ci] [--json]");
             return 1;
         }
 
-        return Lint.Run(root, ci: args.Contains("--ci"));
+        return Lint.Run(root, ci: args.Contains("--ci"), json: args.Contains("--json"));
     }
 
     private static int StatusCmd(string root, string[] args)
     {
-        if (args.Length > 0)
+        var inconnus = args.Where(a => a != "--json").ToList();
+        if (inconnus.Count > 0)
         {
-            Err($"argument inconnu : « {args[0]} » — usage : sdd status");
+            Err($"argument inconnu : « {inconnus[0]} » — usage : sdd status [--json]");
             return 1;
         }
 
-        return Status.Run(root);
+        return Status.Run(root, json: args.Contains("--json"));
     }
 
     private static int UnknownCommand(string cmd)
@@ -117,31 +121,109 @@ public static class Program
 
     private static int PrintUsage()
     {
+        string ui = Environment.GetEnvironmentVariable("SDD_LANG") is { Length: > 0 } envLang && Locale.IsSupported(envLang)
+            ? Locale.Normalize(envLang)
+            : Locale.DisplayLang(TomlLite.Load(Directory.GetCurrentDirectory()).Lang);
+
+        if (ui == "es")
+        {
+            Console.WriteLine("""
+                sdd — SDD-Kit CLI (modos classic y agile · idiomas fr|en|es)
+
+                Uso:
+                  sdd init --name <nombre> [--lang fr|en|es] [--mode classic|agile] [--harness agents|claude|cursor|copilot|all]
+                                             inicializa un proyecto SDD (alias: --projet / -n ; -y usa el nombre de carpeta)
+                  sdd adopt --name <nombre> [--lang fr|en|es] [--mode classic|agile] [--harness ...]
+                                             adopta un repo existente: audita → BACKLOG + estructura SDD
+                  sdd new <FAMILIA>          crea SPEC-<FAMILIA>.md (classic) o EPIC-<FAMILIA>.md (agile)
+                  sdd lint [--ci] [--json]   validador SDD-L001..L008 (classic) o SDD-A001..A004 (agile)
+                  sdd status [--json]        tablero ASCII (o JSON) del proyecto
+                  sdd decide <SPEC> <Dn> "<texto>" --ratificada [--force]
+                                             ratifica una decisión + Historial + commit atómico (alias: --ratifiee/--ratified)
+                  sdd trace <REQ>            commits, fases y estado de una REQ
+                  sdd agent-brief <SPEC|EPIC> <Pn|T-ID|UC-ID> --para <agente>
+                                             prompt compacto y autocontenido para agente IA (alias: --pour/--for)
+                  sdd backlog add|list|done|promote ...
+                                             gestiona docs/BACKLOG.md (captura, listado, cierre, promoción a épica)
+                  sdd sprint start "<objetivo>" | sdd sprint close [--force]
+                                             abre o archiva el sprint activo (docs/SPRINT.md)
+                  sdd task add|verify|done ...
+                                             añade, verifica o cierra tareas (done ejecuta el comando verify: real)
+                  sdd next [--json]          muestra la siguiente tarea abierta del sprint y su brief
+                  sdd harness <agents|claude|cursor|copilot|all> [--force]
+                                             genera archivos de conexión automática para harnesses/editores IA
+                  sdd mcp                    inicia el servidor MCP nativo por stdio (JSON-RPC 2.0)
+                  sdd --version              versión instalada
+                  sdd help                   esta ayuda
+
+                Cero dependencias NuGet ; la CLI nunca inventa prosa de negocio.
+                """);
+            return 0;
+        }
+
+        if (ui == "en")
+        {
+            Console.WriteLine("""
+                sdd — SDD-Kit CLI (classic & agile modes · languages fr|en|es)
+
+                Usage:
+                  sdd init --name <name> [--lang fr|en|es] [--mode classic|agile] [--harness agents|claude|cursor|copilot|all]
+                                             scaffolds a greenfield SDD project (alias: --projet / -n ; -y uses cwd name)
+                  sdd adopt --name <name> [--lang fr|en|es] [--mode classic|agile] [--harness ...]
+                                             brownfield on-ramp: audit → BACKLOG + SDD infrastructure
+                  sdd new <FAMILY>           creates SPEC-<FAMILY>.md (classic) or EPIC-<FAMILY>.md (agile)
+                  sdd lint [--ci] [--json]   rules referee SDD-L001..L008 (classic) or SDD-A001..A004 (agile)
+                  sdd status [--json]        ASCII dashboard (or structured JSON)
+                  sdd decide <SPEC> <Dn> "<text>" --ratified [--force]
+                                             ratifies a decision + History + atomic commit (alias: --ratifiee/--ratificada)
+                  sdd trace <REQ>            commits, phases, tasks, and status for a REQ
+                  sdd agent-brief <SPEC|EPIC> <Pn|T-ID|UC-ID> --for <agent>
+                                             self-contained prompt for a bounded AI agent (alias: --pour/--para)
+                  sdd backlog add|list|done|promote ...
+                                             manage docs/BACKLOG.md (add, list, close, promote to epic)
+                  sdd sprint start "<goal>" | sdd sprint close [--force]
+                                             starts or archives the active sprint (docs/SPRINT.md)
+                  sdd task add|verify|done ...
+                                             add, verify, or close tasks (done executes the real verify: command)
+                  sdd next [--json]          prints the next open sprint task and ready-to-run brief command
+                  sdd harness <agents|claude|cursor|copilot|all> [--force]
+                                             generates auto-discovery instructions for AI editors/harnesses
+                  sdd mcp                    starts the built-in stdio MCP server (JSON-RPC 2.0)
+                  sdd --version              installed version
+                  sdd help                   this help text
+
+                Zero NuGet dependencies; the CLI never invents spec prose.
+                """);
+            return 0;
+        }
+
         Console.WriteLine("""
             sdd — SDD-Kit CLI (modes classic & agile · langues fr|en|es)
 
             Usage :
-              sdd init --projet <nom> [--lang fr|en|es] [--mode classic|agile]
-                                         initialise un projet SDD greenfield dans le cwd
-                                         (défaut : lang=en, mode=classic)
-              sdd adopt --projet <nom> [--lang fr|en|es] [--mode classic|agile]
+              sdd init --projet <nom> [--lang fr|en|es] [--mode classic|agile] [--harness agents|claude|cursor|copilot|all]
+                                         initialise un projet SDD greenfield (alias : --name / -n ; -y = nom du dossier)
+              sdd adopt --projet <nom> [--lang fr|en|es] [--mode classic|agile] [--harness ...]
                                          onramp brownfield : audit → BACKLOG, puis infrastructures SDD
               sdd new <FAMILLE>          crée SPEC-<FAMILLE>.md (classic) ou EPIC-<FAMILLE>.md (agile)
                                          dans la langue du projet (zéro prose inventée)
-              sdd lint [--ci]            arbitre SDD-L001..L008 (classic) ou SDD-A001..A004 (agile)
-              sdd status                 tableau ASCII normatif (classic ou agile)
-              sdd decide <SPEC> <Dn> "<texte>" --ratifiee
+              sdd lint [--ci] [--json]   arbitre SDD-L001..L008 (classic) ou SDD-A001..A004 (agile)
+              sdd status [--json]        tableau ASCII normatif ou JSON structuré
+              sdd decide <SPEC> <Dn> "<texte>" --ratifiee [--force]
                                          ratifie une décision + Historique + commit atomique
               sdd trace <REQ>            commits, phases, tâches et statut global d'une REQ
               sdd agent-brief <SPEC|EPIC> <Pn|T-ID|UC-ID> --pour <agent>
                                          prompt auto-suffisant pour agent borné
-              sdd backlog add "<desc>" [--prio P1|P2|P3] [--origin <src>]
-                                         ajoute une entrée datée dans docs/BACKLOG.md
+              sdd backlog add|list|done|promote ...
+                                         gère docs/BACKLOG.md (ajout, liste, clôture, promotion en épique)
               sdd sprint start "<objectif>" | sdd sprint close [--force]
                                          démarre ou clôture le sprint actif (docs/SPRINT.md)
-              sdd task add <UC-ID|bug|chore|tech> "<titre>" --verify "<cmd>"
-                                         ajoute une tâche vérifiable au sprint actif
-              sdd task done <T-ID>       marque une tâche du sprint comme terminée
+              sdd task add|verify|done ...
+                                         gère les tâches du sprint (done exécute réellement la commande verify:)
+              sdd next [--json]          affiche la prochaine tâche ouverte du sprint et son brief
+              sdd harness <agents|claude|cursor|copilot|all> [--force]
+                                         connecte automatiquement les harnesses IA (AGENTS.md, CLAUDE.md, Cursor, Copilot)
+              sdd mcp                    démarre le serveur MCP natif sur stdio (JSON-RPC 2.0)
               sdd --version              version installée
               sdd help                   ce texte
 
@@ -157,9 +239,11 @@ public static class Program
         string? nom = null;
         string lang = Locale.Default;
         string mode = ProjectMode.Default;
+        string? harness = null;
+        bool useCwdName = false;
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--projet" && i + 1 < args.Length)
+            if ((args[i] == "--projet" || args[i] == "--name" || args[i] == "-n") && i + 1 < args.Length)
             {
                 nom = args[++i];
             }
@@ -171,16 +255,30 @@ public static class Program
             {
                 mode = args[++i];
             }
+            else if (args[i] == "--harness" && i + 1 < args.Length)
+            {
+                harness = args[++i];
+            }
+            else if (args[i] == "--yes" || args[i] == "-y")
+            {
+                useCwdName = true;
+            }
             else
             {
-                Err($"argument inconnu : « {args[i]} » — usage : sdd init --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]");
+                Err($"argument inconnu : « {args[i]} » — usage : sdd init --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}] [--harness {Harness.Describe()}]");
                 return 1;
             }
         }
 
+        string root = Directory.GetCurrentDirectory();
+        if (string.IsNullOrWhiteSpace(nom) && useCwdName)
+        {
+            nom = Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+
         if (string.IsNullOrWhiteSpace(nom))
         {
-            Err($"usage : sdd init --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]");
+            Err($"usage : sdd init --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}] [--harness {Harness.Describe()}]  (ou `-y` pour utiliser le nom du dossier)");
             return 1;
         }
 
@@ -196,6 +294,12 @@ public static class Program
             return 1;
         }
 
+        if (harness is not null && !Harness.IsSupported(harness))
+        {
+            Err($"harness invalide : « {harness} » (attendu : {Harness.Describe()})");
+            return 1;
+        }
+
         lang = Locale.Normalize(lang);
         mode = ProjectMode.Normalize(mode);
 
@@ -205,7 +309,6 @@ public static class Program
             return 1;
         }
 
-        string root = Directory.GetCurrentDirectory();
         var files = Scaffold.Build(root, nom, lang, mode: mode);
 
         var conflicts = files.Keys.Where(File.Exists).ToList();
@@ -229,6 +332,11 @@ public static class Program
         string itemsDir = Path.Combine(root, "docs", mode == "agile" ? "epics" : "specs");
         Directory.CreateDirectory(itemsDir);
         Console.WriteLine($"  créé  {Relative(root, itemsDir)}/");
+
+        if (harness is not null)
+        {
+            Harness.Generate(root, nom, lang, mode, harness, force: false, Console.Out);
+        }
 
         Console.WriteLine();
         Console.WriteLine($"Projet SDD « {nom} » initialisé (mode {mode}, langue {lang}, doctrine v{DoctrineVersion} pin).");

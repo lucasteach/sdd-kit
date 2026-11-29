@@ -1,5 +1,8 @@
+using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Sdd;
@@ -19,8 +22,11 @@ public static class Agile
     private static readonly Regex EpicToken = new(@"EPIC-[A-Z][A-Z0-9-]*", RegexOptions.Compiled);
     private static readonly Regex UcHeaderRx = new(@"^###\s+(UC-[A-Za-z0-9-]+)\b", RegexOptions.Compiled);
     private static readonly Regex TaskLineRx = new(
-        @"^- \[(?<done>[ x])\]\s+\*\*(?<id>T-\d+)\*\*\s+\[(?<ref>[^\]]+)\]\s+(?<title>.+?)(?:\s*\|\s*verify:\s*(?<verify>.*))?$",
+        @"^- \[(?<done>[ x])\]\s+\*\*(?<id>T-\d+)\*\*\s+\[(?<ref>[^\]]+)\]\s+(?<title>.+?)(?:\s*\|\s*verify:\s*(?<verify>.*?))?(?:\s*<!--.*?-->)?\s*$",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex BacklogLineRx = new(
+        @"^- \[(?<done>[ x])\]\s+(?:\*\*)?(?<id>[A-Z]+-\d+)(?:\*\*)?\s*(?:\[(?<prio>P[1-3])\])?\s*(?<rest>.+)$",
+        RegexOptions.Compiled);
 
     private static readonly string[] AllowedNonUcTags = { "bug", "chore", "tech" };
 
@@ -29,23 +35,38 @@ public static class Agile
     public static int BacklogRun(string root, string[] args, TextWriter? writer = null)
     {
         writer ??= Console.Out;
-        if (args.Length < 2 || args[0] != "add")
+        if (args.Length == 0)
         {
-            Console.Error.WriteLine("✖ usage : sdd backlog add \"<description>\" [--prio P1|P2|P3] [--origin <origine>]");
-            return 1;
+            return UsageErr("usage : sdd backlog add \"<desc>\" [--prio P1|P2|P3] | list [--open|--closed] [--json] | done <BKL-ID> | promote <BKL-ID> [--epic <FAMILLE>]");
+        }
+
+        return args[0] switch
+        {
+            "add" => BacklogAdd(root, args[1..], writer),
+            "list" => BacklogList(root, args[1..], writer),
+            "done" => BacklogDone(root, args[1..], writer),
+            "promote" => BacklogPromote(root, args[1..], writer),
+            _ => UsageErr($"sous-commande backlog inconnue : « {args[0]} » — attendu : add | list | done | promote"),
+        };
+    }
+
+    private static int BacklogAdd(string root, string[] args, TextWriter writer)
+    {
+        if (args.Length < 1)
+        {
+            return UsageErr("usage : sdd backlog add \"<description>\" [--prio P1|P2|P3] [--origin <origine>]");
         }
 
         string backlogPath = Path.Combine(root, "docs", "BACKLOG.md");
         if (!File.Exists(backlogPath))
         {
-            Console.Error.WriteLine("✖ docs/BACKLOG.md absent — exécutez d'abord `sdd init --projet <nom>`.");
-            return 1;
+            return UsageErr("docs/BACKLOG.md absent — exécutez d'abord `sdd init`.");
         }
 
         string? desc = null;
         string prio = "P2";
         string origin = "cli";
-        for (int i = 1; i < args.Length; i++)
+        for (int i = 0; i < args.Length; i++)
         {
             if (args[i] == "--prio" && i + 1 < args.Length)
             {
@@ -57,8 +78,7 @@ public static class Agile
             }
             else if (args[i].StartsWith('-'))
             {
-                Console.Error.WriteLine($"✖ argument inconnu : « {args[i]} » — usage : sdd backlog add \"<description>\" [--prio P1|P2|P3] [--origin <origine>]");
-                return 1;
+                return UsageErr($"argument inconnu : « {args[i]} » — usage : sdd backlog add \"<description>\" [--prio P1|P2|P3] [--origin <origine>]");
             }
             else if (desc is null)
             {
@@ -66,21 +86,18 @@ public static class Agile
             }
             else
             {
-                Console.Error.WriteLine($"✖ argument inattendu : « {args[i]} »");
-                return 1;
+                return UsageErr($"argument inattendu : « {args[i]} »");
             }
         }
 
         if (string.IsNullOrWhiteSpace(desc))
         {
-            Console.Error.WriteLine("✖ description vide — usage : sdd backlog add \"<description>\" [--prio P1|P2|P3]");
-            return 1;
+            return UsageErr("description vide — usage : sdd backlog add \"<description>\" [--prio P1|P2|P3]");
         }
 
         if (prio is not ("P1" or "P2" or "P3"))
         {
-            Console.Error.WriteLine($"✖ priorité invalide : « {prio} » (attendu : P1, P2 ou P3)");
-            return 1;
+            return UsageErr($"priorité invalide : « {prio} » (attendu : P1, P2 ou P3)");
         }
 
         TomlLite.ProjectMeta meta = TomlLite.Load(root);
@@ -116,6 +133,198 @@ public static class Agile
 
         Program.Write(root, backlogPath, text.TrimEnd() + "\n");
         writer.WriteLine($"  ajouté  {id} [{prio}] → docs/BACKLOG.md");
+        return 0;
+    }
+
+    private static int BacklogList(string root, string[] args, TextWriter writer)
+    {
+        bool onlyOpen = false, onlyClosed = false, json = false;
+        foreach (string a in args)
+        {
+            if (a == "--open") onlyOpen = true;
+            else if (a == "--closed") onlyClosed = true;
+            else if (a == "--json") json = true;
+            else return UsageErr($"argument inconnu : « {a} » — usage : sdd backlog list [--open|--closed] [--json]");
+        }
+
+        string backlogPath = Path.Combine(root, "docs", "BACKLOG.md");
+        if (!File.Exists(backlogPath))
+        {
+            return UsageErr("docs/BACKLOG.md absent.");
+        }
+
+        var items = new List<(string Id, string Prio, bool Done, string Text)>();
+        foreach (string line in File.ReadAllLines(backlogPath))
+        {
+            Match m = BacklogLineRx.Match(line);
+            if (!m.Success) continue;
+            bool done = m.Groups["done"].Value == "x";
+            if (onlyOpen && done) continue;
+            if (onlyClosed && !done) continue;
+            items.Add((m.Groups["id"].Value, m.Groups["prio"].Value, done, m.Groups["rest"].Value.Trim()));
+        }
+
+        if (json)
+        {
+            writer.WriteLine(WriteJson(w =>
+            {
+                w.WriteStartObject();
+                w.WriteNumber("count", items.Count);
+                w.WritePropertyName("items");
+                w.WriteStartArray();
+                foreach (var it in items)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("id", it.Id);
+                    w.WriteString("prio", it.Prio);
+                    w.WriteBoolean("done", it.Done);
+                    w.WriteString("text", it.Text);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }));
+            return 0;
+        }
+
+        if (items.Count == 0)
+        {
+            writer.WriteLine("  (aucune entrée correspondante dans docs/BACKLOG.md)");
+            return 0;
+        }
+
+        foreach (var it in items)
+        {
+            string mark = it.Done ? "x" : " ";
+            string prioTag = it.Prio.Length > 0 ? $" [{it.Prio}]" : "";
+            writer.WriteLine($"  [{mark}] {it.Id}{prioTag}  {it.Text}");
+        }
+
+        return 0;
+    }
+
+    private static int BacklogDone(string root, string[] args, TextWriter writer)
+    {
+        if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
+        {
+            return UsageErr("usage : sdd backlog done <BKL-ID>");
+        }
+
+        string id = args[0].Trim().ToUpperInvariant();
+        string backlogPath = Path.Combine(root, "docs", "BACKLOG.md");
+        if (!File.Exists(backlogPath))
+        {
+            return UsageErr("docs/BACKLOG.md absent.");
+        }
+
+        string[] lines = File.ReadAllLines(backlogPath);
+        bool found = false, already = false;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Match m = BacklogLineRx.Match(lines[i]);
+            if (m.Success && m.Groups["id"].Value.Equals(id, StringComparison.OrdinalIgnoreCase))
+            {
+                found = true;
+                if (m.Groups["done"].Value == "x")
+                {
+                    already = true;
+                }
+                else
+                {
+                    lines[i] = "- [x]" + lines[i][5..];
+                }
+
+                break;
+            }
+        }
+
+        if (!found) return UsageErr($"entrée introuvable dans docs/BACKLOG.md : « {id} »");
+        if (already)
+        {
+            writer.WriteLine($"  no-op   {id} est déjà close.");
+            return 0;
+        }
+
+        Program.Write(root, backlogPath, string.Join("\n", lines) + "\n");
+        writer.WriteLine($"  clos    {id} → [x] dans docs/BACKLOG.md");
+        return 0;
+    }
+
+    private static int BacklogPromote(string root, string[] args, TextWriter writer)
+    {
+        string? id = null;
+        string? epicFamille = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--epic" && i + 1 < args.Length)
+            {
+                epicFamille = args[++i].Trim().ToUpperInvariant();
+            }
+            else if (args[i].StartsWith('-'))
+            {
+                return UsageErr($"argument inconnu : « {args[i]} » — usage : sdd backlog promote <BKL-ID> --epic <FAMILLE>");
+            }
+            else if (id is null)
+            {
+                id = args[i].Trim().ToUpperInvariant();
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(epicFamille))
+        {
+            return UsageErr("usage : sdd backlog promote <BKL-ID> --epic <FAMILLE>");
+        }
+
+        if (!Regex.IsMatch(epicFamille, @"^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*$"))
+        {
+            return UsageErr($"FAMILLE invalide : « {epicFamille} »");
+        }
+
+        string backlogPath = Path.Combine(root, "docs", "BACKLOG.md");
+        if (!File.Exists(backlogPath)) return UsageErr("docs/BACKLOG.md absent.");
+
+        string[] lines = File.ReadAllLines(backlogPath);
+        int idx = -1;
+        string summary = "";
+        for (int i = 0; i < lines.Length; i++)
+        {
+            Match m = BacklogLineRx.Match(lines[i]);
+            if (m.Success && m.Groups["id"].Value.Equals(id, StringComparison.OrdinalIgnoreCase))
+            {
+                idx = i;
+                summary = Regex.Replace(m.Groups["rest"].Value, @"^\([^)]*\)\s*", "").Trim();
+                summary = Regex.Replace(summary, @"\s*—\s*(ouvert|open|abierto|clos|closed|cerrado)\s*$", "", RegexOptions.IgnoreCase).Trim();
+                break;
+            }
+        }
+
+        if (idx < 0) return UsageErr($"entrée introuvable : « {id} »");
+
+        TomlLite.ProjectMeta meta = TomlLite.Load(root);
+        string lang = meta.EffectiveLang;
+        string target = Path.Combine(root, "docs", "epics", $"EPIC-{epicFamille}.md");
+        if (File.Exists(target))
+        {
+            return UsageErr($"docs/epics/EPIC-{epicFamille}.md existe déjà.");
+        }
+
+        string date = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        string placeholder = lang switch { "fr" => "[À RATIFIER]", "es" => "[POR RATIFICAR]", _ => "[TO RATIFY]" };
+        string epicContent = Program.Resource($"epic-template.{lang}.md")
+            .Replace("{{FAMILLE}}", epicFamille)
+            .Replace("{{DATE}}", date);
+        // Remplace uniquement le premier placeholder (section Objectif/Goal/Objetivo) par l'origine backlog
+        int firstPh = epicContent.IndexOf(placeholder, StringComparison.Ordinal);
+        if (firstPh >= 0)
+        {
+            epicContent = epicContent[..firstPh] + $"{summary} (promu depuis {id})" + epicContent[(firstPh + placeholder.Length)..];
+        }
+
+        Program.Write(root, target, epicContent);
+        lines[idx] = "- [x]" + lines[idx][5..] + $" → EPIC-{epicFamille}";
+        Program.Write(root, backlogPath, string.Join("\n", lines) + "\n");
+        writer.WriteLine($"  promu   {id} → docs/epics/EPIC-{epicFamille}.md");
         return 0;
     }
 
@@ -281,14 +490,15 @@ public static class Agile
         writer ??= Console.Out;
         if (args.Length == 0)
         {
-            return UsageErr("usage : sdd task add <UC-ID|bug|chore|tech> \"<titre>\" --verify \"<cmd>\" | sdd task done <T-ID>");
+            return UsageErr("usage : sdd task add <UC-ID|bug|chore|tech> \"<titre>\" --verify \"<cmd>\" | sdd task verify <T-ID> | sdd task done <T-ID> [--no-verify]");
         }
 
         return args[0] switch
         {
             "add" => TaskAdd(root, args[1..], writer),
+            "verify" => TaskVerify(root, args[1..], writer),
             "done" => TaskDone(root, args[1..], writer),
-            _ => UsageErr($"sous-commande task inconnue : « {args[0]} » — usage : sdd task add ... | sdd task done <T-ID>"),
+            _ => UsageErr($"sous-commande task inconnue : « {args[0]} » — attendu : add | verify | done"),
         };
     }
 
@@ -371,14 +581,68 @@ public static class Agile
         return 0;
     }
 
-    private static int TaskDone(string root, string[] args, TextWriter writer)
+    private static int TaskVerify(string root, string[] args, TextWriter writer)
     {
         if (args.Length != 1 || string.IsNullOrWhiteSpace(args[0]))
         {
-            return UsageErr("usage : sdd task done <T-ID>");
+            return UsageErr("usage : sdd task verify <T-ID>");
         }
 
         string taskId = args[0].Trim().ToUpperInvariant();
+        SprintState sprint = LoadSprint(Path.Combine(root, "docs", "SPRINT.md"));
+        SprintTask? task = sprint.Tasks.FirstOrDefault(t => t.Id.Equals(taskId, StringComparison.OrdinalIgnoreCase));
+        if (task is null)
+        {
+            return UsageErr($"tâche introuvable dans docs/SPRINT.md : « {taskId} »");
+        }
+
+        if (string.IsNullOrWhiteSpace(task.Verify))
+        {
+            return UsageErr($"tâche {taskId} sans commande `verify:` définie.");
+        }
+
+        var (exit, output) = RunShell(root, task.Verify);
+        if (exit == 0)
+        {
+            writer.WriteLine($"  ✔ verify OK ({taskId}) : `{task.Verify}`");
+            return 0;
+        }
+
+        writer.WriteLine($"  ✖ verify ÉCHEC ({taskId}, exit {exit}) : `{task.Verify}`");
+        EmitTail(writer, output);
+        return exit;
+    }
+
+    private static int TaskDone(string root, string[] args, TextWriter writer)
+    {
+        string? rawId = null;
+        bool noVerify = false;
+        foreach (string a in args)
+        {
+            if (a == "--no-verify")
+            {
+                noVerify = true;
+            }
+            else if (a.StartsWith('-'))
+            {
+                return UsageErr($"argument inconnu : « {a} » — usage : sdd task done <T-ID> [--no-verify]");
+            }
+            else if (rawId is null)
+            {
+                rawId = a;
+            }
+            else
+            {
+                return UsageErr($"argument inattendu : « {a} »");
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(rawId))
+        {
+            return UsageErr("usage : sdd task done <T-ID> [--no-verify]");
+        }
+
+        string taskId = rawId.Trim().ToUpperInvariant();
         string sprintPath = Path.Combine(root, "docs", "SPRINT.md");
         if (!File.Exists(sprintPath))
         {
@@ -386,28 +650,22 @@ public static class Agile
         }
 
         string[] lines = File.ReadAllLines(sprintPath);
-        bool found = false;
+        int foundIdx = -1;
         bool alreadyDone = false;
+        string verifyCmd = "";
         for (int i = 0; i < lines.Length; i++)
         {
             Match m = TaskLineRx.Match(lines[i]);
             if (m.Success && m.Groups["id"].Value.Equals(taskId, StringComparison.OrdinalIgnoreCase))
             {
-                found = true;
-                if (m.Groups["done"].Value == "x")
-                {
-                    alreadyDone = true;
-                }
-                else
-                {
-                    lines[i] = "- [x]" + lines[i][5..];
-                }
-
+                foundIdx = i;
+                alreadyDone = m.Groups["done"].Value == "x";
+                verifyCmd = m.Groups["verify"].Value.Trim();
                 break;
             }
         }
 
-        if (!found)
+        if (foundIdx < 0)
         {
             return UsageErr($"tâche introuvable dans docs/SPRINT.md : « {taskId} »");
         }
@@ -418,14 +676,110 @@ public static class Agile
             return 0;
         }
 
+        // Couche d'honnêteté : exécuter réellement la commande `verify:` avant de cocher [x]
+        string evidence = "";
+        if (!noVerify)
+        {
+            if (string.IsNullOrWhiteSpace(verifyCmd))
+            {
+                return UsageErr($"tâche {taskId} sans commande `verify:` — ajoutez-en une ou passez `--no-verify`.");
+            }
+
+            var (vExit, vOut) = RunShell(root, verifyCmd);
+            if (vExit != 0)
+            {
+                writer.WriteLine($"  ✖ verify ÉCHEC ({taskId}, exit {vExit}) : `{verifyCmd}`");
+                EmitTail(writer, vOut);
+                writer.WriteLine($"  → {taskId} reste OUVERTE ([ ]) dans docs/SPRINT.md (corrigez ou utilisez `--no-verify`).");
+                return 1;
+            }
+
+            string date = DateTime.Now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            evidence = $" <!-- verified: {date} -->";
+            writer.WriteLine($"  ✔ verify OK ({taskId}) : `{verifyCmd}`");
+        }
+        else
+        {
+            writer.WriteLine($"  ⚠ verify ignoré (--no-verify) pour {taskId}");
+        }
+
+        string baseLine = Regex.Replace(lines[foundIdx], @"\s*<!--\s*verified:.*?-->\s*$", "");
+        lines[foundIdx] = "- [x]" + baseLine[5..] + evidence;
         Program.Write(root, sprintPath, string.Join("\n", lines) + "\n");
         writer.WriteLine($"  terminé {taskId} → [x] dans docs/SPRINT.md");
         return 0;
     }
 
+    // ---------- sdd next ----------
+
+    public static int NextRun(string root, string[] args, TextWriter? writer = null)
+    {
+        writer ??= Console.Out;
+        bool json = false;
+        foreach (string a in args)
+        {
+            if (a == "--json") json = true;
+            else return UsageErr($"argument inconnu : « {a} » — usage : sdd next [--json]");
+        }
+
+        SprintState sprint = LoadSprint(Path.Combine(root, "docs", "SPRINT.md"));
+        SprintTask? next = sprint.IsActive ? sprint.Tasks.FirstOrDefault(t => !t.Done) : null;
+        Dictionary<string, string> ucs = CollectUseCases(root);
+        string epic = next is not null && ucs.TryGetValue(next.Ref, out string? ep) ? ep : "";
+
+        if (json)
+        {
+            writer.WriteLine(WriteJson(w =>
+            {
+                w.WriteStartObject();
+                w.WriteBoolean("hasNext", next is not null);
+                w.WriteBoolean("sprintActive", sprint.IsActive);
+                w.WriteString("sprintId", sprint.Id);
+                w.WriteString("sprintGoal", sprint.Goal);
+                if (next is not null)
+                {
+                    w.WritePropertyName("task");
+                    w.WriteStartObject();
+                    w.WriteString("id", next.Id);
+                    w.WriteString("ref", next.Ref);
+                    w.WriteString("epic", epic);
+                    w.WriteString("title", next.Title);
+                    w.WriteString("verify", next.Verify);
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndObject();
+            }));
+            return 0;
+        }
+
+        if (!sprint.IsActive)
+        {
+            writer.WriteLine("  aucun sprint actif — lancez `sdd sprint start \"<objectif>\"`.");
+            return 0;
+        }
+
+        if (next is null)
+        {
+            writer.WriteLine($"  ✔ toutes les tâches du sprint {sprint.Id} sont terminées — lancez `sdd sprint close`.");
+            return 0;
+        }
+
+        writer.WriteLine($"  SPRINT  {sprint.Id} — {sprint.Goal}");
+        writer.WriteLine($"  NEXT    {next.Id} [{next.Ref}] {next.Title}");
+        if (epic.Length > 0)
+        {
+            writer.WriteLine($"  EPIC    docs/epics/{epic}.md");
+            writer.WriteLine($"  BRIEF   sdd agent-brief {epic} {next.Id} --pour agent");
+        }
+
+        writer.WriteLine($"  VERIFY  {next.Verify}");
+        return 0;
+    }
+
     // ---------- sdd lint (mode agile) ----------
 
-    public static int LintRun(string root, TomlLite.ProjectMeta meta, TextWriter writer, bool ci)
+    public static int LintRun(string root, TomlLite.ProjectMeta meta, TextWriter writer, bool ci, bool json = false)
     {
         var findings = new List<Finding>();
         int checks = 0;
@@ -499,6 +853,37 @@ public static class Agile
 
         int errors = kept.Count(f => f.Severity == Sev.Error);
         int warnings = kept.Count(f => f.Severity == Sev.Warning);
+
+        if (json)
+        {
+            writer.WriteLine(WriteJson(w =>
+            {
+                w.WriteStartObject();
+                w.WriteString("mode", "agile");
+                w.WriteNumber("checks", checks);
+                w.WriteNumber("errors", errors);
+                w.WriteNumber("warnings", warnings);
+                w.WriteNumber("waivers", waived.Count);
+                w.WritePropertyName("findings");
+                w.WriteStartArray();
+                foreach (Finding f in kept)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("severity", f.Severity == Sev.Error ? "error" : "warning");
+                    w.WriteString("rule", f.Rule);
+                    w.WriteString("title", f.Title);
+                    w.WritePropertyName("details");
+                    w.WriteStartArray();
+                    foreach (string d in f.Details) w.WriteStringValue(d);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }));
+            return errors > 0 ? 1 : 0;
+        }
 
         if (ci)
         {
@@ -769,7 +1154,7 @@ public static class Agile
 
     // ---------- sdd status (mode agile) ----------
 
-    public static int StatusRun(string root, TomlLite.ProjectMeta meta, TextWriter writer)
+    public static int StatusRun(string root, TomlLite.ProjectMeta meta, TextWriter writer, bool json = false)
     {
         string project = meta.Nom.Length > 0 ? meta.Nom : "(sans sdd.toml)";
         string doctrine = meta.Doctrine.Length > 0 ? meta.Doctrine : "?";
@@ -842,17 +1227,57 @@ public static class Agile
 
         string ui = Locale.DisplayLang(meta.Lang);
         var alerts = new List<string>();
+        int lintErrors = 0;
         var lintBuf = new StringWriter();
         int lintExit = LintRun(root, meta, lintBuf, ci: false);
         if (lintExit != 0)
         {
-            int errCount = lintBuf.ToString().Split('\n').Count(l => l.StartsWith("✖", StringComparison.Ordinal));
+            lintErrors = lintBuf.ToString().Split('\n').Count(l => l.StartsWith("✖", StringComparison.Ordinal));
             alerts.Add(ui switch
             {
-                "en" => $"lint: {errCount} error(s) — run `sdd lint`",
-                "es" => $"lint: {errCount} error(es) — ver `sdd lint`",
-                _ => $"lint : {errCount} erreur(s) — voir `sdd lint`",
+                "en" => $"lint: {lintErrors} error(s) — run `sdd lint`",
+                "es" => $"lint: {lintErrors} error(es) — ver `sdd lint`",
+                _ => $"lint : {lintErrors} erreur(s) — voir `sdd lint`",
             });
+        }
+
+        if (json)
+        {
+            writer.WriteLine(WriteJson(w =>
+            {
+                w.WriteStartObject();
+                w.WriteString("project", project);
+                w.WriteString("mode", "agile");
+                w.WriteString("lang", meta.EffectiveLang);
+                w.WriteString("doctrine", doctrine);
+                w.WritePropertyName("epics");
+                w.WriteStartObject();
+                w.WriteNumber("total", epicsTotal);
+                w.WriteNumber("active", epicsActive);
+                w.WriteNumber("ideas", epicsIdea);
+                w.WriteNumber("closed", epicsClosed);
+                w.WriteEndObject();
+                w.WriteNumber("useCases", ucTotal);
+                w.WritePropertyName("backlog");
+                w.WriteStartObject();
+                w.WriteNumber("total", backTotal);
+                w.WriteNumber("open", backOpen);
+                w.WriteNumber("closed", backClosed);
+                w.WriteEndObject();
+                w.WritePropertyName("sprint");
+                w.WriteStartObject();
+                w.WriteBoolean("active", sprint.IsActive);
+                w.WriteString("id", sprint.Id);
+                w.WriteString("goal", sprint.Goal);
+                w.WriteNumber("tasksTotal", taskTotal);
+                w.WriteNumber("tasksDone", taskDone);
+                w.WriteNumber("tasksOpen", taskOpen);
+                w.WriteNumber("progressPct", sprint.IsActive ? pct : 0);
+                w.WriteEndObject();
+                w.WriteNumber("lintErrors", lintErrors);
+                w.WriteEndObject();
+            }));
+            return 0;
         }
 
         writer.WriteLine('┌' + new string('─', Inner) + '┐');
@@ -1272,6 +1697,48 @@ public static class Agile
     {
         Console.Error.WriteLine($"✖ {msg}");
         return 1;
+    }
+
+    private static (int ExitCode, string Output) RunShell(string workDir, string command)
+    {
+        bool isWin = RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+        var psi = new ProcessStartInfo(isWin ? "cmd.exe" : "/bin/sh")
+        {
+            WorkingDirectory = workDir,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        psi.ArgumentList.Add(isWin ? "/c" : "-c");
+        psi.ArgumentList.Add(command);
+
+        using var proc = Process.Start(psi)!;
+        Task<string> errTask = proc.StandardError.ReadToEndAsync();
+        string stdout = proc.StandardOutput.ReadToEnd();
+        string stderr = errTask.GetAwaiter().GetResult();
+        proc.WaitForExit();
+        string combined = string.IsNullOrEmpty(stderr) ? stdout : (string.IsNullOrEmpty(stdout) ? stderr : stdout + "\n" + stderr);
+        return (proc.ExitCode, combined.Replace("\r\n", "\n"));
+    }
+
+    private static void EmitTail(TextWriter writer, string output)
+    {
+        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        foreach (string line in lines.TakeLast(8))
+        {
+            writer.WriteLine($"    | {line}");
+        }
+    }
+
+    internal static string WriteJson(Action<Utf8JsonWriter> write)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            write(w);
+        }
+
+        return Encoding.UTF8.GetString(ms.ToArray());
     }
 
     // ---------- mise en forme ASCII (largeur 62 identique au mode classic) ----------

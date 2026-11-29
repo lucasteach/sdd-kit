@@ -31,9 +31,11 @@ public static class Adopt
         string? nom = null;
         string lang = Locale.Default;
         string mode = ProjectMode.Default;
+        string? harness = null;
+        bool useCwdName = false;
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--projet" && i + 1 < args.Length)
+            if ((args[i] == "--projet" || args[i] == "--name" || args[i] == "-n") && i + 1 < args.Length)
             {
                 nom = args[++i];
             }
@@ -45,16 +47,29 @@ public static class Adopt
             {
                 mode = args[++i];
             }
+            else if (args[i] == "--harness" && i + 1 < args.Length)
+            {
+                harness = args[++i];
+            }
+            else if (args[i] == "--yes" || args[i] == "-y")
+            {
+                useCwdName = true;
+            }
             else
             {
-                writer.WriteLine($"✖ argument inconnu : « {args[i]} » — usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]");
+                writer.WriteLine($"✖ argument inconnu : « {args[i]} » — usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}] [--harness {Harness.Describe()}]");
                 return 1;
             }
         }
 
+        if (string.IsNullOrWhiteSpace(nom) && useCwdName)
+        {
+            nom = Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        }
+
         if (string.IsNullOrWhiteSpace(nom))
         {
-            writer.WriteLine($"usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}]   (dans le dossier du projet existant)");
+            writer.WriteLine($"usage : sdd adopt --projet <nom> [--lang {Locale.Describe()}] [--mode {ProjectMode.Describe()}] [--harness {Harness.Describe()}]");
             return 1;
         }
 
@@ -67,6 +82,12 @@ public static class Adopt
         if (!ProjectMode.IsSupported(mode))
         {
             writer.WriteLine($"✖ mode invalide : « {mode} » (attendu : {ProjectMode.Describe()})");
+            return 1;
+        }
+
+        if (harness is not null && !Harness.IsSupported(harness))
+        {
+            writer.WriteLine($"✖ harness invalide : « {harness} » (attendu : {Harness.Describe()})");
             return 1;
         }
 
@@ -176,6 +197,11 @@ public static class Adopt
                 writer.WriteLine($"✖ impossible de créer docs/{itemsDirName}/ : {ex.Message}");
                 return 1;
             }
+        }
+
+        if (harness is not null)
+        {
+            Harness.Generate(root, nom, lang, mode, harness, force: false, writer);
         }
 
         writer.WriteLine();

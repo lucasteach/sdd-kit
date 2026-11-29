@@ -45,13 +45,13 @@ public static class Lint
         "py", "java", "go", "rust", "html", "css", "dockerfile", "makefile",
     };
 
-    public static int Run(string root, TextWriter? writer = null, bool ci = false)
+    public static int Run(string root, TextWriter? writer = null, bool ci = false, bool json = false)
     {
         writer ??= Console.Out;
         TomlLite.ProjectMeta meta = TomlLite.Load(root);
         if (meta.IsAgile)
         {
-            return Agile.LintRun(root, meta, writer, ci);
+            return Agile.LintRun(root, meta, writer, ci, json);
         }
 
         var findings = new List<Finding>();
@@ -128,6 +128,38 @@ public static class Lint
         int errors = kept.Count(f => f.Severity == Sev.Error);
         int warnings = kept.Count(f => f.Severity == Sev.Warning);
         int ok = Math.Max(checks - kept.Count, 0);
+
+        if (json)
+        {
+            writer.WriteLine(Agile.WriteJson(w =>
+            {
+                w.WriteStartObject();
+                w.WriteString("mode", "classic");
+                w.WriteNumber("checks", checks);
+                w.WriteNumber("ok", ok);
+                w.WriteNumber("errors", errors);
+                w.WriteNumber("warnings", warnings);
+                w.WriteNumber("waivers", waived.Count);
+                w.WritePropertyName("findings");
+                w.WriteStartArray();
+                foreach (Finding f in kept)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("severity", f.Severity == Sev.Error ? "error" : "warning");
+                    w.WriteString("rule", f.Rule);
+                    w.WriteString("title", f.Title);
+                    w.WritePropertyName("details");
+                    w.WriteStartArray();
+                    foreach (string d in f.Details) w.WriteStringValue(d);
+                    w.WriteEndArray();
+                    w.WriteEndObject();
+                }
+
+                w.WriteEndArray();
+                w.WriteEndObject();
+            }));
+            return errors > 0 ? 1 : 0;
+        }
 
         if (ci)
         {

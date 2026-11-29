@@ -19,7 +19,7 @@ public static class Decide
         bool force = false;
         foreach (string a in args)
         {
-            if (a == "--ratifiee")
+            if (a == "--ratifiee" || a == "--ratified" || a == "--ratificada")
             {
                 ratifiee = true;
             }

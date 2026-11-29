@@ -7,9 +7,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>sdd</AssemblyName>
     <RootNamespace>Sdd</RootNamespace>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <PackageId>sdd</PackageId>
-    <Description>SDD-Kit CLI v1.2 — modes classic &amp; agile (épiques/UCs/backlog/sprints/tâches), trilingue FR/EN/ES, zéro dépendance NuGet</Description>
+    <Description>SDD-Kit CLI v1.3 — modes classic &amp; agile, vérification exécutable, MCP natif, harnesses IA, trilingue FR/EN/ES, zéro dépendance NuGet</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <Authors>lucasteach</Authors>
     <PackageProjectUrl>https://github.com/lucasteach/sdd-kit</PackageProjectUrl>

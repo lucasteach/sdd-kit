@@ -24,7 +24,7 @@ public static class Brief
         var positional = new List<string>();
         for (int i = 0; i < args.Length; i++)
         {
-            if (args[i] == "--pour" && i + 1 < args.Length)
+            if ((args[i] == "--pour" || args[i] == "--for" || args[i] == "--para") && i + 1 < args.Length)
             {
                 agent = args[++i];
             }
