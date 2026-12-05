@@ -11,9 +11,9 @@
     <PackageId>sdd</PackageId>
     <Description>SDD-Kit CLI v1.3 — modes classic &amp; agile, vérification exécutable, MCP natif, harnesses IA, trilingue FR/EN/ES, zéro dépendance NuGet</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <Authors>lucasteach</Authors>
-    <PackageProjectUrl>https://github.com/lucasteach/sdd-kit</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/lucasteach/sdd-kit.git</RepositoryUrl>
+    <Authors>Mavalogic</Authors>
+    <PackageProjectUrl>https://github.com/mavalogic/sdd-kit</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/mavalogic/sdd-kit.git</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackAsTool>true</PackAsTool>

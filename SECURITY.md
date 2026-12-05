@@ -5,7 +5,7 @@
 Please use **GitHub private vulnerability reporting** — never a public issue :
 
 - Security tab → *Report a vulnerability*
-- or directly : https://github.com/lucasteach/sdd-kit/security/advisories/new
+- or directly : https://github.com/mavalogic/sdd-kit/security/advisories/new
 
 No public contact email by design ; private reporting keeps both of us safe.
 

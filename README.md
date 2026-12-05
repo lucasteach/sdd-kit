@@ -51,7 +51,7 @@ bash examples/hello-sdd/demo.sh es     # same loop, Spanish artifacts & dashboar
 ## Install
 
 Public download, no account, no authentication: grab `sdd.<version>.nupkg` from
-[GitHub Releases](https://github.com/lucasteach/sdd-kit/releases) and install it
+[GitHub Releases](https://github.com/mavalogic/sdd-kit/releases) and install it
 from the folder that contains the file:
 
 ```bash

@@ -50,7 +50,7 @@ bash examples/hello-sdd/demo.sh es     # même boucle, artefacts & dashboard ES
 
 ## Installation
 
-Téléchargement public, sans compte, sans authentification : récupérez `sdd.<version>.nupkg` depuis les [releases GitHub](https://github.com/lucasteach/sdd-kit/releases) et installez-le depuis le dossier qui contient le fichier :
+Téléchargement public, sans compte, sans authentification : récupérez `sdd.<version>.nupkg` depuis les [releases GitHub](https://github.com/mavalogic/sdd-kit/releases) et installez-le depuis le dossier qui contient le fichier :
 
 ```bash
 dotnet tool install -g sdd --add-source /chemin/vers/le/dossier/du/nupkg
