@@ -9,7 +9,7 @@ Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet
 
 > **Manuals**: [English Manual](docs/MANUAL.md) · [Manuel en Français](docs/MANUAL.fr.md) · [Manual en Español](docs/MANUAL.es.md) · [`README.fr.md`](README.fr.md) · [`README.es.md`](README.es.md).
 
-![SDD-Kit v1.3 Workflow (EN)](docs/assets/infographic-en.jpg)
+![SDD-Kit v1.3 Workflow (EN)](https://raw.githubusercontent.com/mavalogic/sdd-kit/main/docs/assets/infographic-en.jpg)
 
 ## Why
 
