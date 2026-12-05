@@ -50,30 +50,32 @@ bash examples/hello-sdd/demo.sh es     # même boucle, artefacts & dashboard ES
 
 ## Installation
 
-Téléchargement public, sans compte, sans authentification : récupérez `sdd.<version>.nupkg` depuis les [releases GitHub](https://github.com/mavalogic/sdd-kit/releases) et installez-le depuis le dossier qui contient le fichier :
+Nécessite le [.NET 10 SDK](https://dotnet.microsoft.com/download) ou une version ultérieure.
+
+### Via NuGet.org (Recommandé)
+
+Téléchargement public, sans compte, sans authentification :
 
 ```bash
-dotnet tool install -g sdd --add-source /chemin/vers/le/dossier/du/nupkg
+dotnet tool install -g sdd
 ```
 
-Depuis les sources :
+Pour mettre à jour vers la dernière version :
 
 ```bash
-dotnet pack src/Sdd.Cli -c Release -o nupkg
-dotnet tool install -g sdd --add-source ./nupkg
+dotnet tool update -g sdd
 ```
 
-> `dotnet tool install -g sdd` sans `--add-source` (NuGet.org) est le canal visé pour l'installation en une commande ; il sera documenté ici une fois publié. GitHub Packages n'est **pas** un canal de téléchargement libre — un PAT y est requis même pour un paquet public.
-
-Nécessite le SDK .NET 10 (TFM `net10.0`). Zéro dépendance NuGet, aucune télémétrie.
-
-## Développement
+Vérifier l'installation :
 
 ```bash
-dotnet build tests/Sdd.Tests
-dotnet run --project tests/Sdd.Tests   # 393 assertions, exit ≠ 0 si échec
+sdd --version
 ```
 
-Zéro dépendance NuGet : BCL seul + runner d'assertions intégré (pas de xunit à dessein — justification dans l'historique des commits).
+### Installation hors ligne (depuis les releases GitHub)
 
-Le repo dogfoode son propre workflow : GitHub Actions exécute la suite de tests (qui rejoue l'exemple `hello-sdd`) et `sdd lint --ci` à chaque push ; le gate CI est le même workflow que celui généré par `sdd init`.
+Récupérez `sdd.<version>.nupkg` depuis les [releases GitHub](https://github.com/mavalogic/sdd-kit/releases) et installez-le depuis le dossier qui contient le fichier :
+
+```bash
+dotnet tool install -g --add-source . sdd
+```

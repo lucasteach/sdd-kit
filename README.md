@@ -1,5 +1,8 @@
 # sdd — SDD-Kit CLI
 
+[![NuGet](https://img.shields.io/nuget/v/sdd.svg?logo=nuget&color=004880)](https://www.nuget.org/packages/sdd)
+[![NuGet Downloads](https://img.shields.io/nuget/dt/sdd.svg?logo=nuget&color=004880)](https://www.nuget.org/packages/sdd)
+
 **Spec-Driven Development, made executable.** A doctrine pack + CLI that turns the SDD methodology into infrastructure: canonical templates, a rules referee, repo memory, bounded-agent briefs, and a brownfield on-ramp. Every project that follows the tool gets SDD for free; every project that drifts knows it immediately.
 
 Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet tool · **zero NuGet dependencies** (BCL only).
@@ -48,36 +51,34 @@ bash examples/hello-sdd/demo.sh fr     # same loop, French artifacts & dashboard
 bash examples/hello-sdd/demo.sh es     # same loop, Spanish artifacts & dashboard
 ```
 
-## Install
+## Installation
 
-Public download, no account, no authentication: grab `sdd.<version>.nupkg` from
-[GitHub Releases](https://github.com/mavalogic/sdd-kit/releases) and install it
-from the folder that contains the file:
+Requires [.NET 10 SDK](https://dotnet.microsoft.com/download) or later.
 
-```bash
-dotnet tool install -g sdd --add-source /path/to/folder/with/the/nupkg
-```
+### Via NuGet.org (Recommended)
 
-From source:
+Public download, no account, no authentication required:
 
 ```bash
-dotnet pack src/Sdd.Cli -c Release -o nupkg
-dotnet tool install -g sdd --add-source ./nupkg
+dotnet tool install -g sdd
 ```
 
-> `dotnet tool install -g sdd` without `--add-source` (NuGet.org) is the intended
-> one-command channel; it will be documented here once published. GitHub Packages
-> is **not** a free-download channel — it requires a PAT even for public packages.
-
-Requires .NET SDK 10 (TFM `net10.0`). Zero NuGet dependencies, no telemetry.
-
-## Development
+To update to the latest version:
 
 ```bash
-dotnet build tests/Sdd.Tests
-dotnet run --project tests/Sdd.Tests   # 393 assertions, exit ≠ 0 on failure
+dotnet tool update -g sdd
 ```
 
-Zero NuGet dependencies: BCL only + an integrated assertion runner (no xunit on purpose — justification in commit history).
+Verify the installation:
 
-The repo dogfoods itself: GitHub Actions runs the test suite (which replays the `hello-sdd` example) and `sdd lint --ci` on every push; the CI gate is the same workflow `sdd init` generates.
+```bash
+sdd --version
+```
+
+### Offline Installation (from GitHub Releases)
+
+Download `sdd.<version>.nupkg` from [GitHub Releases](https://github.com/mavalogic/sdd-kit/releases) and install it from the folder containing the file:
+
+```bash
+dotnet tool install -g --add-source . sdd
+```
