@@ -7,7 +7,7 @@
 
 Spec: `docs/specs/SPEC-OUTIL-SDD.md` (v1.1, FR) · License MIT · .NET 10 dotnet tool · **zero NuGet dependencies** (BCL only).
 
-> **Manuals**: [English Manual](docs/MANUAL.md) · [Manual en Español](docs/MANUAL.es.md) · [Manuel en Français](docs/MANUAL.fr.md) · [`README.fr.md`](README.fr.md).
+> **Manuals**: [English Manual](docs/MANUAL.md) · [Manuel en Français](docs/MANUAL.fr.md) · [Manual en Español](docs/MANUAL.es.md) · [`README.fr.md`](README.fr.md) · [`README.es.md`](README.es.md).
 
 ![SDD-Kit v1.3 Workflow (EN)](docs/assets/infographic-en.jpg)
 
